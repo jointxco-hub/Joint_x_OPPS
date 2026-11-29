@@ -7,6 +7,27 @@ async function rpc(token,name,body,signal){
  if(!response.ok)throw Error("Quote request unavailable");
  return response.json();
 }
+function OrderPreparation({token,requestId}){
+ const [report,setReport]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{
+  const controller=new AbortController();setReport(null);setLoading(true);setError(false);
+  rpc(token,"admin_get_brands_order_preparation",{p_request_id:requestId},controller.signal).then(d=>{if(!Array.isArray(d?.blockers)||!Array.isArray(d?.proposed_components))throw Error("Invalid manifest");if(!controller.signal.aborted)setReport(d);}).catch(()=>{if(!controller.signal.aborted)setError(true);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+  return()=>controller.abort();
+ },[token,requestId,refresh]);
+ return <section className="rounded-xl border bg-white p-4 space-y-3">
+ <div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">Order preparation preview</h4><p className="text-xs text-slate-500">Read-only · catalogue blank pilot</p></div><Button type="button" variant="outline" disabled={loading} onClick={()=>setRefresh(n=>n+1)}>Refresh preview</Button></div>
+ {loading?<p role="status" className="text-sm">Checking accepted commercial and stock references…</p>:error?<p role="alert" className="text-sm text-red-700">Preparation preview unavailable.</p>:report&&<>
+ <p className="text-sm font-medium">{report.preparation_checks_pass?"Preparation checks passed — release held":"Preparation incomplete"}</p>
+ {report.invoice_number&&<p className="text-sm">{report.invoice_number} · accepted total {money(Math.round(Number(report.accepted_total)*100))} · {report.ledger_entry_count} existing ledger entries</p>}
+ {report.blockers.length>0&&<div className="space-y-1">{report.blockers.map(code=><p key={code} className="text-xs text-amber-900">{code.replaceAll("_"," ")}</p>)}</div>}
+ <h5 className="text-sm font-medium">Accepted commercial lines (unchanged)</h5>
+ {report.commercial_lines.map((l,i)=><div key={i} className="flex flex-wrap justify-between gap-2 text-sm"><span>{l.item_name} × {l.quantity}</span><span>{money(Math.round(Number(l.item_total)*100))}</span></div>)}
+ <h5 className="text-sm font-medium">Proposed operational components</h5>
+ {report.proposed_components.length===0?<p className="text-sm text-slate-500">No validated blank components available.</p>:report.proposed_components.map((p,i)=><div key={i} className="rounded-lg border p-3 text-sm"><p className="font-medium">{p.size} / {p.colour} · {p.quantity} units</p><p className="text-xs break-all">SKU: {p.sku} · {p.component_type.replaceAll("_"," ")}</p><p className="text-xs text-slate-500">No artwork required for this blank component.</p></div>)}
+ <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">No order, production snapshot, payment or inventory movement has been created. Payment provenance, available stock and final release remain unverified. Commercial lines are not repriced by operational size splits.</p></>}
+ </section>;
+}
+
 function PreflightPanel({token,requestId}){
  const [report,setReport]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
  useEffect(()=>{
@@ -84,6 +105,7 @@ export default function BrandsManufacturingQuote({token,request}){
  </form>}
  {quote&&state==="ready"&&<BillingPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<PreflightPanel token={token} requestId={request.id}/>}
+ {quote&&state==="ready"&&<OrderPreparation token={token} requestId={request.id}/>}
  {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
  </section>;
 }
