@@ -87,3 +87,13 @@ create trigger brands_bind_quote_configuration after insert on brands_private.ma
 revoke all on function brands_private.bind_manufacturing_quote_configuration() from public,anon,authenticated;
 revoke all on function public.admin_get_brands_inventory_mapping(uuid),public.admin_save_brands_inventory_mapping(uuid,integer,integer,uuid,uuid[],text) from public,anon,authenticated;
 grant execute on function public.admin_get_brands_inventory_mapping(uuid),public.admin_save_brands_inventory_mapping(uuid,integer,integer,uuid,uuid[],text) to authenticated;
+
+-- Include the quoted scope and quantities in the customer-visible canonical product line.
+do $patch$
+declare d text;p text;
+begin
+ if (select md5(prosrc) from pg_proc where oid='public.admin_create_brands_manufacturing_quote(uuid,timestamptz,integer,integer,integer,integer,integer,date,text)'::regprocedure) is distinct from '000c8d84468d64e46494ca2470dac89a' then raise exception 'Quote bridge changed; review';end if;
+ d:=pg_get_functiondef('public.admin_create_brands_manufacturing_quote(uuid,timestamptz,integer,integer,integer,integer,integer,date,text)'::regprocedure);
+ p:=replace(d,$old$'item_name',product_name,'quantity',r.quantity$old$,$new$'item_name',product_name,'item_description',(select 'Scope: '||replace(cfg.scope,'_',' ')||chr(10)||coalesce((select string_agg((x->>'size')||' / '||(x->>'colour')||': '||(x->>'quantity'),chr(10) order by ord) from jsonb_array_elements(cfg.quantities) with ordinality a(x,ord)),'') from brands_private.manufacturing_configurations cfg where cfg.request_id=r.id order by cfg.revision desc limit 1),'quantity',r.quantity$new$);
+ if p=d then raise exception 'Quote description anchor missing';end if;execute p;
+end $patch$;
