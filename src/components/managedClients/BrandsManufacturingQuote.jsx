@@ -7,6 +7,29 @@ async function rpc(token,name,body,signal){
  if(!response.ok)throw Error("Quote request unavailable");
  return response.json();
 }
+function BillingPanel({token,requestId}){
+ const [data,setData]=useState(undefined),[error,setError]=useState(""),[refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false);
+ const pending=useRef(false),alive=useRef(false);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ useEffect(()=>{
+  const controller=new AbortController();setData(undefined);setError("");
+  rpc(token,"admin_get_brands_manufacturing_billing",{p_request_id:requestId},controller.signal).then(d=>{if(!controller.signal.aborted)setData(d);}).catch(()=>{if(!controller.signal.aborted)setError("Billing status unavailable. Refresh to retry.");});
+  return()=>controller.abort();
+ },[token,requestId,refresh]);
+ async function create(){
+  if(pending.current||!data?.accepted_revision_id||data.invoice_id||data.quote_status!=="accepted")return;
+  if(!window.confirm("Create the canonical draft invoice from the accepted quotation? No payment or order will be created."))return;
+  pending.current=true;setBusy(true);setError("");
+  try{const r=await rpc(token,"admin_create_brands_manufacturing_invoice",{p_request_id:requestId,p_expected_revision:data.accepted_revision_id});if(!r?.invoice_id)throw Error("Unconfirmed");if(alive.current)setRefresh(n=>n+1);}
+  catch{if(alive.current)setError("Invoice creation not confirmed. Refresh to check the accepted revision and existing invoice.");}
+  finally{pending.current=false;if(alive.current)setBusy(false);}
+ }
+ return <div className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Invoice & payment</h4><Button variant="outline" type="button" disabled={busy} onClick={()=>setRefresh(n=>n+1)}>Refresh billing</Button></div>
+ {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
+ {data===undefined?<p className="text-sm text-slate-500">{error?"Billing unavailable.":"Checking accepted quotation…"}</p>:data?.invoice_id?<div className="space-y-2 text-sm"><p className="font-medium">{data.invoice_number} · {data.invoice_status}</p>{[["Invoice total",data.total],["Ledger payments",data.amount_paid],["Outstanding balance",data.balance_due]].map(([label,value])=><div key={label} className="flex justify-between gap-2"><span>{label}</span><span>{money(Math.round(Number(value)*100))}</span></div>)}<p>Payment: {data.payment_status}</p><p className="text-xs text-slate-500 break-all">Invoice ID: {data.invoice_id}</p><p className="text-xs text-slate-500">Use the existing OPPS Invoices workspace to review, issue and reconcile payments.</p></div>:data?.quote_status==="accepted"&&data.accepted_revision_id?<Button type="button" disabled={busy} onClick={create}>{busy?"Creating…":"Create OPPS draft invoice"}</Button>:<p className="text-sm text-slate-500">Await an accepted quotation before invoicing.</p>}
+ <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Production release remains disabled for this manufacturing bridge, even when the payment ledger is settled.</p></div>;
+}
+
 export default function BrandsManufacturingQuote({token,request}){
  const [state,setState]=useState("loading"),[quote,setQuote]=useState(null),[refresh,setRefresh]=useState(0),[error,setError]=useState("");
  const [unit,setUnit]=useState(""),[setup,setSetup]=useState("0"),[sample,setSample]=useState("0"),[shipping,setShipping]=useState("0"),[tax,setTax]=useState(""),[validUntil,setValidUntil]=useState(""),[terms,setTerms]=useState("");
@@ -47,6 +70,7 @@ export default function BrandsManufacturingQuote({token,request}){
  <label className="flex gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={saving} onChange={e=>setConfirmed(e.target.checked)}/>I have reviewed current specifications, options, availability and commercial rates. This is a draft only.</label>
  <Button type="submit" disabled={!valid}>{saving?"Creating…":"Create OPPS draft quotation"}</Button>
  </form>}
+ {quote&&state==="ready"&&<BillingPanel token={token} requestId={request.id}/>}
  {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
  </section>;
 }
