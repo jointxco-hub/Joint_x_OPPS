@@ -40,6 +40,20 @@ function PreflightPanel({token,requestId}){
  </section>;
 }
 
+function InvoiceIntentPanel({token,requestId}){
+ const [data,setData]=useState(null),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{
+ const controller=new AbortController();setData(null);setError(false);
+ rpc(token,"admin_get_brands_invoice_intent",{p_request_id:requestId},controller.signal).then(d=>{if(!d||typeof d.checkout_enabled!=="boolean")throw Error("Invalid intent");if(!controller.signal.aborted)setData(d);}).catch(()=>{if(!controller.signal.aborted)setError(true);});
+ return()=>controller.abort();
+ },[token,requestId,refresh]);
+ const intent=data?.intent;
+ return <section className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">Invoice payment intent</h4><p className="text-xs text-slate-500">Sandbox-only preparation · read-only</p></div><Button type="button" variant="outline" onClick={()=>setRefresh(n=>n+1)}>Refresh</Button></div>
+ {error?<p role="alert" className="text-sm text-red-700">Intent status unavailable.</p>:!data?<p role="status" className="text-sm text-slate-500">Checking intent…</p>:!intent?<p className="text-sm text-slate-500">No payment intent prepared.</p>:<div className="rounded-lg border p-3 space-y-2 text-sm"><div className="flex justify-between gap-2"><strong>{money(Math.round(Number(intent.amount)*100))} · {intent.currency}</strong><span>{intent.environment}</span></div><p className="break-all text-xs">{intent.reference}</p><p>State: {String(intent.state).replaceAll("_"," ")}</p><p className="text-xs">Expires: {new Date(intent.expires_at).toLocaleString("en-ZA")}</p></div>}
+ <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Checkout disabled. Matching sandbox evidence cannot credit the invoice, confirm a live payment or release an order. Expired or conflicting intents require reconciliation before replacement.</p>
+ </section>;
+}
+
 function ProviderObservationPanel({token,requestId}){
  const [data,setData]=useState(null),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
  useEffect(()=>{
@@ -167,6 +181,7 @@ export default function BrandsManufacturingQuote({token,request}){
  {quote&&state==="ready"&&<PaymentAuthorityPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<PaymentEvidencePanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<ProviderObservationPanel token={token} requestId={request.id}/>}
+ {quote&&state==="ready"&&<InvoiceIntentPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<PreflightPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<OrderPreparation token={token} requestId={request.id}/>}
  {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
