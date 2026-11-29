@@ -40,6 +40,36 @@ function PreflightPanel({token,requestId}){
  </section>;
 }
 
+function PaymentEvidencePanel({token,requestId}){
+ const [data,setData]=useState(null),[error,setError]=useState(""),[refresh,setRefresh]=useState(0),[selected,setSelected]=useState(""),[assessment,setAssessment]=useState(""),[reference,setReference]=useState(""),[note,setNote]=useState(""),[busy,setBusy]=useState(false);
+ const pending=useRef(false),alive=useRef(false);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ useEffect(()=>{
+ const controller=new AbortController();setData(null);setError("");setSelected("");setAssessment("");setReference("");setNote("");
+ rpc(token,"admin_get_brands_payment_evidence",{p_request_id:requestId},controller.signal).then(d=>{if(!Array.isArray(d?.payments))throw Error("Invalid evidence response");if(!controller.signal.aborted)setData(d);}).catch(()=>{if(!controller.signal.aborted)setError("Payment evidence unavailable. Refresh to retry.");});
+ return()=>controller.abort();
+ },[token,requestId,refresh]);
+ const payment=data?.payments.find(p=>p.payment_id===selected);
+ const adverse=["sandbox","disputed","refunded"];
+ const options=[["unverified","Unverified"],["provider_review_required","Provider review required"],["sandbox","Sandbox / test payment"],["disputed","Disputed payment"],["refunded","Refunded payment"],...(payment?.can_review_manual?[["manual_evidence_reviewed","Independent EFT / cash evidence reviewed"]]:[])].filter(([v])=>!adverse.includes(payment?.assessment)||adverse.includes(v));
+ const valid=payment&&options.some(([v])=>v===assessment)&&reference.trim().length>=8&&note.trim().length>=10&&!busy;
+ async function save(e){
+ e.preventDefault();if(!valid||pending.current||!window.confirm("Record a finance evidence assessment? This does not confirm provider settlement, change the ledger or release an order."))return;
+ pending.current=true;setBusy(true);setError("");
+ try{const r=await rpc(token,"admin_review_brands_payment_evidence",{p_request_id:requestId,p_payment_id:payment.payment_id,p_expected_revision:payment.revision,p_assessment:assessment,p_evidence_reference:reference.trim(),p_note:note.trim()});if(!Array.isArray(r?.payments))throw Error("Unconfirmed");if(alive.current){setData(r);setSelected("");setAssessment("");setReference("");setNote("");}}
+ catch{if(alive.current)setError("Assessment not confirmed. Refresh to check the current revision, independent reviewer eligibility and existing adverse findings.");}
+ finally{pending.current=false;if(alive.current)setBusy(false);}
+ }
+ return <section className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">Payment evidence review</h4><p className="text-xs text-slate-500">Finance only · independent review · no ledger writes</p></div><Button type="button" variant="outline" disabled={busy} onClick={()=>setRefresh(n=>n+1)}>Refresh</Button></div>
+ {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
+ {!data?<p className="text-sm text-slate-500">{error?"Unavailable":"Loading evidence status…"}</p>:<>
+ <p className="text-sm font-medium">{data.adverse_evidence?"Adverse evidence recorded — separate reconciliation required":data.manual_review_complete?"All recorded manual payments independently reviewed":"Evidence review incomplete"}</p>
+ {data.payments.length===0?<p className="text-sm text-slate-500">No recorded invoice payments yet.</p>:data.payments.map(p=><button type="button" disabled={busy} key={p.payment_id} onClick={()=>{setSelected(p.payment_id);setAssessment("");setReference("");setNote("");setError("");}} className={"w-full rounded-lg border p-3 text-left text-sm "+(selected===p.payment_id?"bg-slate-50":"")}><div className="flex justify-between gap-2"><strong>{money(Math.round(Number(p.amount)*100))} · {p.method}</strong><span className="text-xs">{String(p.assessment).replaceAll("_"," ")}</span></div><p className="text-xs break-words mt-1">{p.reference||"No payment reference"} · review {p.revision}</p>{p.evidence_reference&&<p className="text-xs mt-1 break-words">Evidence ref: {p.evidence_reference}</p>}</button>)}
+ {payment&&<form onSubmit={save} className="space-y-3 border-t pt-3"><fieldset disabled={busy} className="space-y-3"><label className="block text-sm">Assessment<select required value={assessment} onChange={e=>setAssessment(e.target.value)} className="mt-1 w-full rounded border p-2"><option value="">Choose assessment</option>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>{!payment.can_review_manual&&<p className="text-xs text-slate-500">Positive manual assessment requires an independent reviewer, an EFT/cash ledger entry and an existing payment reference. PayFast requires provider evidence.</p>}<label className="block text-sm">Independent evidence reference<input required maxLength={160} value={reference} onChange={e=>setReference(e.target.value)} className="mt-1 w-full rounded border p-2" placeholder="Bank entry or receipt reference; no account credentials"/></label><label className="block text-sm">What was checked?<textarea required rows={3} maxLength={1000} value={note} onChange={e=>setNote(e.target.value)} className="mt-1 w-full rounded border p-2"/></label></fieldset><Button type="submit" disabled={!valid}>{busy?"Recording…":"Record evidence assessment"}</Button></form>}
+ <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Staff assessment is not automatic proof of live provider settlement. Adverse assessments require separate reconciliation. Payment, order and release states are unchanged.</p></>}
+ </section>;
+}
+
 function PaymentAuthorityPanel({token,requestId}){
  const [data,setData]=useState(null),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
  useEffect(()=>{
@@ -121,6 +151,7 @@ export default function BrandsManufacturingQuote({token,request}){
  </form>}
  {quote&&state==="ready"&&<BillingPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<PaymentAuthorityPanel token={token} requestId={request.id}/>}
+ {quote&&state==="ready"&&<PaymentEvidencePanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<PreflightPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<OrderPreparation token={token} requestId={request.id}/>}
  {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
