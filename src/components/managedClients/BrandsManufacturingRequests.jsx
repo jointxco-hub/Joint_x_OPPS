@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {Button} from "@/components/ui/button";
 import BrandsManufacturingQuote from "@/components/managedClients/BrandsManufacturingQuote";
+import BrandsProductionConfiguration from "@/components/managedClients/BrandsProductionConfiguration";
 
 const label=s=>String(s||"").replaceAll("_"," ");
 async function rpc(token,name,body={},signal){
@@ -53,6 +54,6 @@ function Queue({token}){
  <p className="text-sm font-medium">Merchant requirements</p><p className="text-sm whitespace-pre-wrap break-words">{r.notes||"None supplied"}</p>
  {r.feedback&&<p className="rounded-lg bg-slate-50 p-3 text-sm whitespace-pre-wrap break-words">Latest feedback: {r.feedback}</p>}
  {r.status!=="closed"&&<><label className="block text-sm font-medium">Feedback visible to merchant<textarea rows={4} maxLength={1500} disabled={saving} value={feedback} onChange={e=>setFeedback(e.target.value)} className="mt-2 w-full rounded-lg border p-3"/></label><div className="flex flex-wrap gap-2">{[["reviewing","Mark reviewing"],["needs_information","Request information"],["closed","Close enquiry"]].map(([status,name])=><Button variant="outline" key={status} disabled={saving||!feedback.trim()} onClick={()=>update(status)}>{name}</Button>)}</div></>}
- <BrandsManufacturingQuote key={r.id+":"+r.updated_at} token={token} request={r}/><p className="text-xs text-slate-500">Validate catalogue references, quantities and artwork before preparing a quotation. No automatic order creation.</p></div>}
+ <BrandsProductionConfiguration key={r.id+":"+r.updated_at} token={token} request={r}/><BrandsManufacturingQuote key={r.id+":"+r.updated_at} token={token} request={r}/><p className="text-xs text-slate-500">Validate catalogue references, quantities and artwork before preparing a quotation. No automatic order creation.</p></div>}
  </section>;
 }
