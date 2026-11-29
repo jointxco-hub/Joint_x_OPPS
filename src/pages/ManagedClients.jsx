@@ -17,6 +17,7 @@ import {
 import { SiteBuildSection } from "@/components/managedClients/SiteBuildSection";
 import BrandsFoundingOverview from "@/components/managedClients/BrandsFoundingOverview";
 import BrandsPreparationReviews from "@/components/managedClients/BrandsPreparationReviews";
+import BrandsManufacturingRequests from "@/components/managedClients/BrandsManufacturingRequests";
 const BRANDS_PREVIEW = import.meta.env.VITE_SUPABASE_URL === "https://tijiamrfnxrbitafiflj.supabase.co" && import.meta.env.VITE_BRANDS_SANDBOX === "true";
 
 // OPPS internal control plane for Joint X-operated brands/sites/workspaces
@@ -175,7 +176,7 @@ export default function ManagedClients() {
           </Card>
         </div>
 
-        {BRANDS_PREVIEW && <div className="mb-6 space-y-6"><BrandsFoundingOverview /><BrandsPreparationReviews /></div>}
+        {BRANDS_PREVIEW && <div className="mb-6 space-y-6"><BrandsFoundingOverview /><BrandsPreparationReviews /><BrandsManufacturingRequests /></div>}
 
         <div className="bg-white rounded-xl p-4 mb-6">
           <div className="relative">
