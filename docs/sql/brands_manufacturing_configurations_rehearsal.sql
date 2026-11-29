@@ -90,7 +90,28 @@ begin
  begin perform public.admin_save_brands_manufacturing_configuration(rid,2,'custom',rows,'Changed after quote');raise exception 'quoted changed';exception when serialization_failure then null;end;
 end $test$;
 reset role;
+do $blank_fixture$
+declare cat uuid; stamp timestamptz; c uuid; rid uuid; decorated uuid;
+begin
+ select client_id into c from brands_private.manufacturing_requests where id=current_setting('brands.test.rid')::uuid;
+ insert into public.xlab_products(name,category,is_active,show_in_xlab_shop) values('Configuration rehearsal blank','t-shirts',true,true) returning id,updated_at into cat,stamp;
+ insert into brands_private.manufacturing_requests(client_id,product_key,request_key,quantity,notes,snapshot,status,source_kind,source_ref)
+ values(c,cat::text,gen_random_uuid(),10,'fixture',jsonb_build_object('product_name','Fixture blank','manufacturing',jsonb_build_object('printIds','[]'::jsonb,'addonIds','[]'::jsonb),'request_selection',jsonb_build_object('source_updated_at',stamp)),'reviewing','catalogue',cat) returning id into rid;
+ insert into brands_private.manufacturing_requests(client_id,product_key,request_key,quantity,notes,snapshot,status,source_kind,source_ref)
+ values(c,cat::text,gen_random_uuid(),10,'fixture',jsonb_build_object('product_name','Fixture decorated','manufacturing',jsonb_build_object('printIds',jsonb_build_array(gen_random_uuid()),'addonIds','[]'::jsonb),'request_selection',jsonb_build_object('source_updated_at',stamp)),'reviewing','catalogue',cat) returning id into decorated;
+ perform set_config('brands.test.blank',rid::text,true);perform set_config('brands.test.decorated',decorated::text,true);
+end $blank_fixture$;
+set local role authenticated;
+do $blank$
+declare d jsonb; rows jsonb:='[{"size":"M","colour":"Black","quantity":10}]';
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ d:=public.admin_save_brands_manufacturing_configuration(current_setting('brands.test.blank')::uuid,0,'blank_only',rows,'');
+ if d->>'scope'<>'blank_only' or d->>'inventory_resolved'<>'false' or d->>'release_enabled'<>'false' then raise exception 'blank configuration';end if;
+ begin perform public.admin_save_brands_manufacturing_configuration(current_setting('brands.test.decorated')::uuid,0,'blank_only',rows,'');raise exception 'decorated blank accepted';exception when invalid_parameter_value then null;end;
+end $blank$;
+reset role;
 set local role anon;
 do $anon$ begin begin perform public.admin_get_brands_manufacturing_configuration(null);raise exception 'anon read';exception when insufficient_privilege then null;end;end $anon$;
 reset role;
-select 'PASS: scope validation, exact size colour quantities, staff-only write, stale revision rejection, quote locks configuration and no release' result;rollback;
+select 'PASS: scope validation, exact quantities, staff isolation, stale revision, quote lock, genuine blank accepted without artwork, decorated blank rejected, no release' result;rollback;
