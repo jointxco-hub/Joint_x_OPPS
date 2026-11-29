@@ -7,6 +7,18 @@ async function rpc(token,name,body,signal){
  if(!response.ok)throw Error("Quote request unavailable");
  return response.json();
 }
+function PreflightPanel({token,requestId}){
+ const [report,setReport]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{
+  const controller=new AbortController();setReport(null);setLoading(true);setError(false);
+  rpc(token,"admin_get_brands_manufacturing_preflight",{p_request_id:requestId},controller.signal).then(d=>{if(!Array.isArray(d?.checks))throw Error("Invalid preflight");if(!controller.signal.aborted)setReport(d);}).catch(()=>{if(!controller.signal.aborted)setError(true);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+  return()=>controller.abort();
+ },[token,requestId,refresh]);
+ return <section className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-semibold">Pre-production diagnostics</h4><p className="text-xs text-slate-500">Read-only checks · no order creation</p></div><Button type="button" variant="outline" disabled={loading} onClick={()=>setRefresh(n=>n+1)}>Refresh checks</Button></div>
+ {loading?<p role="status" className="text-sm">Checking commercial and manufacturing readiness…</p>:error?<p role="alert" className="text-sm text-red-700">Diagnostic report unavailable.</p>:report&&<><p className="text-sm">Manufacturing route: {String(report.route).replaceAll("_"," ")} · {report.quantity} units</p><p className="text-sm font-medium">{report.financial_checks_pass?"Ledger and invoice scope checks passed":"Financial checks incomplete"}</p><div className="divide-y">{report.checks.map(check=><div className="py-3 flex items-start gap-3" key={check.code}><span className={"shrink-0 rounded border px-2 py-1 text-xs font-medium "+(check.status==="pass"?"text-emerald-700":check.status==="review"?"text-amber-800":"text-red-700")}>{check.status==="pass"?"Passed":check.status==="review"?"Review":"Blocked"}</span><div><p className="text-xs font-semibold">{check.code.replaceAll("_"," ")}</p><p className="text-sm text-slate-600">{check.message}</p></div></div>)}</div><p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Release disabled. Payment provenance, product configuration and order-line snapshots must be independently verified. This report cannot authorise production.</p></>}
+ </section>;
+}
+
 function BillingPanel({token,requestId}){
  const [data,setData]=useState(undefined),[error,setError]=useState(""),[refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false);
  const pending=useRef(false),alive=useRef(false);
@@ -71,6 +83,7 @@ export default function BrandsManufacturingQuote({token,request}){
  <Button type="submit" disabled={!valid}>{saving?"Creating…":"Create OPPS draft quotation"}</Button>
  </form>}
  {quote&&state==="ready"&&<BillingPanel token={token} requestId={request.id}/>}
+ {quote&&state==="ready"&&<PreflightPanel token={token} requestId={request.id}/>}
  {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
  </section>;
 }
