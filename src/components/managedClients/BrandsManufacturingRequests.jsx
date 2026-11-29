@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {Button} from "@/components/ui/button";
+import BrandsManufacturingQuote from "@/components/managedClients/BrandsManufacturingQuote";
 
 const label=s=>String(s||"").replaceAll("_"," ");
 async function rpc(token,name,body={},signal){
@@ -39,7 +40,7 @@ function Queue({token}){
   finally{pending.current=false;if(alive.current)setSaving(false);}
  }
  return <section className="rounded-2xl bg-white border p-5 space-y-4">
- <header className="flex flex-wrap justify-between gap-3"><div><p className="text-xs uppercase tracking-widest text-slate-500">Joint X / Manufacturing</p><h2 className="text-xl font-semibold mt-1">Merchant manufacturing enquiries</h2><p className="text-sm text-slate-500 mt-1">Latest 100 submitted enquiries · open first · no pricing authority</p></div><Button variant="outline" disabled={loading||saving} onClick={()=>setRefresh(n=>n+1)}>Refresh</Button></header>
+ <header className="flex flex-wrap justify-between gap-3"><div><p className="text-xs uppercase tracking-widest text-slate-500">Joint X / Manufacturing</p><h2 className="text-xl font-semibold mt-1">Merchant manufacturing enquiries</h2><p className="text-sm text-slate-500 mt-1">Latest 100 submitted enquiries · open first · finance-controlled quotation drafts</p></div><Button variant="outline" disabled={loading||saving} onClick={()=>setRefresh(n=>n+1)}>Refresh</Button></header>
  <label className="block text-sm">Filter<select className="ml-2 rounded-lg border p-2" value={filter} disabled={saving} onChange={e=>{setFilter(e.target.value);setSelected(null);setFeedback("");}}>{["open","new","reviewing","needs_information","closed","all"].map(x=><option key={x} value={x}>{label(x)}</option>)}</select></label>
  {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
  {loading?<p role="status" className="text-sm">Loading enquiries…</p>:visible.length===0&&!error?<p className="text-sm text-slate-500">No matching enquiries.</p>:<div className="grid gap-2">{visible.map(x=><button type="button" key={x.id} disabled={saving} aria-pressed={selected===x.id} className={"rounded-xl border p-3 text-left "+(selected===x.id?"bg-violet-50 border-violet-300":"hover:bg-slate-50")} onClick={()=>{setSelected(x.id);setFeedback("");setError("");}}><p className="font-medium break-words">{x.snapshot?.brand_name||"Unnamed brand"} · {x.snapshot?.product_name}</p><p className="mt-1 text-xs text-slate-500">{x.quantity} units · {label(x.status)} · {label(x.snapshot?.source_kind||'brand_draft')}{x.draft_revision?' · revision '+x.draft_revision:''}</p></button>)}</div>}
@@ -52,6 +53,6 @@ function Queue({token}){
  <p className="text-sm font-medium">Merchant requirements</p><p className="text-sm whitespace-pre-wrap break-words">{r.notes||"None supplied"}</p>
  {r.feedback&&<p className="rounded-lg bg-slate-50 p-3 text-sm whitespace-pre-wrap break-words">Latest feedback: {r.feedback}</p>}
  {r.status!=="closed"&&<><label className="block text-sm font-medium">Feedback visible to merchant<textarea rows={4} maxLength={1500} disabled={saving} value={feedback} onChange={e=>setFeedback(e.target.value)} className="mt-2 w-full rounded-lg border p-3"/></label><div className="flex flex-wrap gap-2">{[["reviewing","Mark reviewing"],["needs_information","Request information"],["closed","Close enquiry"]].map(([status,name])=><Button variant="outline" key={status} disabled={saving||!feedback.trim()} onClick={()=>update(status)}>{name}</Button>)}</div></>}
- <p className="text-xs text-slate-500">Validate catalogue references, quantities and artwork before preparing a quotation. No automatic order creation.</p></div>}
+ <BrandsManufacturingQuote key={r.id+":"+r.updated_at} token={token} request={r}/><p className="text-xs text-slate-500">Validate catalogue references, quantities and artwork before preparing a quotation. No automatic order creation.</p></div>}
  </section>;
 }
