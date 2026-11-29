@@ -1,7 +1,7 @@
 -- BRANDS-22D3D1: diagnostic only; no release or order writes.
 create function public.admin_get_brands_manufacturing_preflight(p_request_id uuid)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
-declare r brands_private.manufacturing_requests; q public.opps_quotes; v public.opps_quote_revisions; i public.opps_invoices; cp public.client_products; t uuid; customer_auth uuid; checks jsonb; financial_ok boolean:=false; invoice_ok boolean:=false; paid numeric; route text; cp_ok boolean:=false; has_base boolean:=false; has_print boolean:=false; artwork_ok boolean:=false; source_ok boolean:=false;
+declare r brands_private.manufacturing_requests; q public.opps_quotes; v public.opps_quote_revisions; i public.opps_invoices; cp public.client_products; t uuid; customer_auth uuid; checks jsonb; financial_ok boolean:=false; invoice_ok boolean:=false; line_tenant_ok boolean:=false; paid numeric; route text; cp_ok boolean:=false; has_base boolean:=false; has_print boolean:=false; artwork_ok boolean:=false; source_ok boolean:=false;
 begin
  perform brands_private.require_preparation_reviewer();
  if coalesce(public.current_user_app_role(),'') not in ('admin','finance_admin','finance','manager') then raise exception 'Finance access required' using errcode='42501';end if;
@@ -15,16 +15,17 @@ begin
  if v.id is not null then
  select * into i from public.opps_invoices where id=q.converted_invoice_id and tenant_id=t and customer_id=r.client_id and source_quote_id=q.id and source_order_id is null;
  if i.id is not null and i.status in ('approved','partially_paid','paid','overdue','exported','imported_to_zoho') and i.currency_code='ZAR' and v.snapshot->>'currency_code'='ZAR' and i.total>0 and i.total=(v.snapshot->>'total')::numeric and q.converted_order_id is null then
+ line_tenant_ok:=not exists(select 1 from public.opps_invoice_items where invoice_id=i.id and tenant_id is distinct from t);
  invoice_ok:=not exists(
- (select ii.line_number,ii.item_name,ii.quantity,ii.rate,ii.discount,ii.tax_percentage,ii.item_total from public.opps_invoice_items ii where ii.invoice_id=i.id and ii.tenant_id=t
+ (select ii.line_number,ii.item_name,ii.quantity,ii.rate,ii.discount,ii.tax_percentage,ii.item_total from public.opps_invoice_items ii where ii.invoice_id=i.id
  except all select (x->>'line_number')::integer,x->>'item_name',(x->>'quantity')::numeric,(x->>'rate')::numeric,(x->>'discount')::numeric,(x->>'tax_percentage')::numeric,(x->>'item_total')::numeric from jsonb_array_elements(v.snapshot->'items') x)
  union all
  (select (x->>'line_number')::integer,x->>'item_name',(x->>'quantity')::numeric,(x->>'rate')::numeric,(x->>'discount')::numeric,(x->>'tax_percentage')::numeric,(x->>'item_total')::numeric from jsonb_array_elements(v.snapshot->'items') x
- except all select ii.line_number,ii.item_name,ii.quantity,ii.rate,ii.discount,ii.tax_percentage,ii.item_total from public.opps_invoice_items ii where ii.invoice_id=i.id and ii.tenant_id=t))
- and not exists(select 1 from public.opps_invoice_items where invoice_id=i.id and tenant_id is distinct from t);
+ except all select ii.line_number,ii.item_name,ii.quantity,ii.rate,ii.discount,ii.tax_percentage,ii.item_total from public.opps_invoice_items ii where ii.invoice_id=i.id))
+;
  if invoice_ok then
  select coalesce(sum(ip.amount),0) into paid from public.invoice_payments ip where ip.invoice_id=i.id and ip.tenant_id=t and ip.order_id is null;
- financial_ok:=paid=i.total and not exists(select 1 from public.invoice_payments ip where ip.invoice_id=i.id and (ip.tenant_id is distinct from t or ip.order_id is not null or ip.amount<=0)) and public.invoice_balance_due(i.id)=0;
+ financial_ok:=line_tenant_ok and paid=i.total and not exists(select 1 from public.invoice_payments ip where ip.invoice_id=i.id and (ip.tenant_id is distinct from t or ip.order_id is not null or ip.amount<=0)) and public.invoice_balance_due(i.id)=0;
  end if;
  end if;
  end if;
@@ -43,6 +44,7 @@ begin
  select jsonb_agg(jsonb_build_object('code',code,'status',status,'message',msg) order by n) into checks from (values
  (1,'ACCEPTED_REVISION',case when v.id is not null then 'pass' else 'blocked' end,'Verified customer acceptance of canonical quotation revision'),
  (2,'INVOICE_MATCH',case when invoice_ok then 'pass' else 'blocked' end,'Issued invoice belongs to customer and matches accepted commercial line items and total'),
+ (2.5,'INVOICE_LINE_TENANT',case when line_tenant_ok then 'pass' else 'blocked' end,'All invoice lines must explicitly belong to the invoice tenant; repair missing or mismatched tenant IDs before release'),
  (3,'LEDGER_BALANCE',case when financial_ok then 'pass' else 'blocked' end,'Exact ledger settlement; payment provenance still requires review'),
  (4,'PAYMENT_PROVENANCE','review','Verify payment origin, environment and refund/dispute status'),
  (5,'SOURCE_CURRENT',case when source_ok then 'pass' else 'blocked' end,'Current authorised source; custom and draft sources require approved production record'),
