@@ -40,6 +40,20 @@ function PreflightPanel({token,requestId}){
  </section>;
 }
 
+function ProviderObservationPanel({token,requestId}){
+ const [data,setData]=useState(null),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{
+ const controller=new AbortController();setData(null);setError(false);
+ rpc(token,"admin_get_brands_provider_observations",{p_request_id:requestId},controller.signal).then(d=>{if(!Array.isArray(d?.observations))throw Error("Invalid observations");if(!controller.signal.aborted)setData(d);}).catch(()=>{if(!controller.signal.aborted)setError(true);});
+ return()=>controller.abort();
+ },[token,requestId,refresh]);
+ return <section className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">PayFast provider observations</h4><p className="text-xs text-slate-500">Callback evidence · not ledger payments</p></div><Button type="button" variant="outline" onClick={()=>setRefresh(n=>n+1)}>Refresh</Button></div>
+ {error?<p role="alert" className="text-sm text-red-700">Provider observations unavailable.</p>:!data?<p role="status" className="text-sm text-slate-500">Checking provider evidence…</p>:<>
+ {data.observations.length===0?<p className="text-sm text-slate-500">No provider observations recorded.</p>:data.observations.map((o,i)=><div key={i} className="rounded-lg border p-3 text-sm space-y-1"><div className="flex justify-between gap-2"><strong>{money(Math.round(Number(o.amount)*100))}</strong><span className="text-xs font-medium">{o.environment==="sandbox"?"Sandbox / test":"Live endpoint · review required"}</span></div><p className="text-xs break-words">{o.provider_reference} · received {o.occurrence_count} time(s)</p><p className="text-xs">{o.invoice_reference_matches?"Invoice reference matches":"Invoice reference mismatch"}</p>{o.reference_conflict&&<p className="text-xs font-medium text-red-700">Conflicting provider reference — reconcile independently.</p>}</div>)}
+ <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">No observation is credited as payment. Online invoice checkout remains held until an environment-bound payment intent is available. Do not request payment based on this evidence.</p></>}
+ </section>;
+}
+
 function PaymentEvidencePanel({token,requestId}){
  const [data,setData]=useState(null),[error,setError]=useState(""),[refresh,setRefresh]=useState(0),[selected,setSelected]=useState(""),[assessment,setAssessment]=useState(""),[reference,setReference]=useState(""),[note,setNote]=useState(""),[busy,setBusy]=useState(false);
  const pending=useRef(false),alive=useRef(false);
@@ -152,6 +166,7 @@ export default function BrandsManufacturingQuote({token,request}){
  {quote&&state==="ready"&&<BillingPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<PaymentAuthorityPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<PaymentEvidencePanel token={token} requestId={request.id}/>}
+ {quote&&state==="ready"&&<ProviderObservationPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<PreflightPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<OrderPreparation token={token} requestId={request.id}/>}
  {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
