@@ -40,6 +40,22 @@ function PreflightPanel({token,requestId}){
  </section>;
 }
 
+function PaymentAuthorityPanel({token,requestId}){
+ const [data,setData]=useState(null),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{
+  const controller=new AbortController();setData(null);setError(false);
+  rpc(token,"admin_get_brands_order_payment_projection",{p_request_id:requestId},controller.signal).then(d=>{if(!d?.payment_route)throw Error("Invalid projection");if(!controller.signal.aborted)setData(d);}).catch(()=>{if(!controller.signal.aborted)setError(true);});
+  return()=>controller.abort();
+ },[token,requestId,refresh]);
+ return <section className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">Payment authority</h4><p className="text-xs text-slate-500">Invoice ledger · read-only reconciliation</p></div><Button type="button" variant="outline" onClick={()=>setRefresh(n=>n+1)}>Refresh</Button></div>
+ {error?<p role="alert" className="text-sm text-red-700">Payment projection unavailable.</p>:!data?<p role="status" className="text-sm text-slate-500">Checking invoice ledger…</p>:<>
+ <p className="text-sm font-medium">{String(data.ledger_state).replaceAll("_"," ")}</p>
+ {data.invoice_id&&[["Invoice total",data.invoice_total],["Recorded payments",data.recorded_amount],["Recorded balance",data.recorded_balance]].map(([label,value])=><div key={label} className="flex justify-between gap-2 text-sm"><span>{label}</span><span>{value==null?"—":money(Math.round(Number(value)*100))}</span></div>)}
+ <p className="text-xs">Order relation: {data.relation_state} · {data.ledger_entry_count} invoice ledger entries</p><p className="text-xs">Separate retail payment records: {data.retail_payment_count} · Completed order transactions: {data.completed_transaction_count}</p>
+ <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Payment provenance is not verified. The invoice is the only intended payment route. Retail callback protection is installed in staging; checkout deployment and order release remain pending. Do not request payment again based on a mirror's status.</p></>}
+ </section>;
+}
+
 function BillingPanel({token,requestId}){
  const [data,setData]=useState(undefined),[error,setError]=useState(""),[refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false);
  const pending=useRef(false),alive=useRef(false);
@@ -104,6 +120,7 @@ export default function BrandsManufacturingQuote({token,request}){
  <Button type="submit" disabled={!valid}>{saving?"Creating…":"Create OPPS draft quotation"}</Button>
  </form>}
  {quote&&state==="ready"&&<BillingPanel token={token} requestId={request.id}/>}
+ {quote&&state==="ready"&&<PaymentAuthorityPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<PreflightPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<OrderPreparation token={token} requestId={request.id}/>}
  {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
