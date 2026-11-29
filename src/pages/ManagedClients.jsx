@@ -15,6 +15,8 @@ import {
   AddManagedBrandWizard,
 } from "@/components/managedClients/ManagedClientOperations";
 import { SiteBuildSection } from "@/components/managedClients/SiteBuildSection";
+import BrandsFoundingOverview from "@/components/managedClients/BrandsFoundingOverview";
+const BRANDS_PREVIEW = import.meta.env.VITE_SUPABASE_URL === "https://tijiamrfnxrbitafiflj.supabase.co" && import.meta.env.VITE_BRANDS_SANDBOX === "true";
 
 // OPPS internal control plane for Joint X-operated brands/sites/workspaces
 // - reconciles two managed-brand identity sources (public.clients rows
@@ -171,6 +173,8 @@ export default function ManagedClients() {
             </CardContent>
           </Card>
         </div>
+
+        {BRANDS_PREVIEW && <div className="mb-6"><BrandsFoundingOverview /></div>}
 
         <div className="bg-white rounded-xl p-4 mb-6">
           <div className="relative">
