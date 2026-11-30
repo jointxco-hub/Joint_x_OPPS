@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useWorkspace } from "@/lib/WorkspaceContext";
+import BrandsManufacturingWorkspace, { BRANDS_WORKSPACE_PREVIEW } from "@/components/managedClients/BrandsManufacturingWorkspace";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -98,6 +101,16 @@ function needsAttention(row) {
 }
 
 export default function ManagedClients() {
+  const [params, setParams] = useSearchParams();
+  const {currentWorkspace} = useWorkspace();
+  const canPreview = BRANDS_WORKSPACE_PREVIEW && currentWorkspace?.slug === "joint-x";
+  const open = () => setParams(previous => {const next = new URLSearchParams(previous);next.set("view","manufacturing");return next;});
+  const back = () => setParams(previous => {const next = new URLSearchParams(previous);next.delete("view");return next;});
+  if (params.get("view") === "manufacturing") return <BrandsManufacturingWorkspace onBack={back}/>;
+  return <ManagedClientsOverview onOpenManufacturing={canPreview ? open : null}/>;
+}
+
+function ManagedClientsOverview({onOpenManufacturing}) {
   const [search, setSearch] = useState("");
   const [selectedKey, setSelectedKey] = useState(null);
   const [addingBrand, setAddingBrand] = useState(false);
@@ -139,7 +152,8 @@ export default function ManagedClients() {
             <h1 className="text-2xl font-bold text-slate-900">Managed Clients</h1>
             <p className="text-slate-500 mt-1">Brands, sites and client workspaces operated by Joint X</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
+            {onOpenManufacturing && <Button variant="outline" onClick={onOpenManufacturing}>Manufacturing workspace</Button>}
             <Button onClick={() => refetch()} variant="ghost" size="icon">
               <RefreshCw className="w-4 h-4" />
             </Button>
