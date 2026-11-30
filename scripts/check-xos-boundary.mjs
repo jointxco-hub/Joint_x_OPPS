@@ -2,6 +2,10 @@ import fs from "node:fs";
 
 const app = fs.readFileSync("src/App.jsx", "utf8");
 const shell = fs.readFileSync("src/pages/XOSAdminShell.jsx", "utf8");
+const signIn = fs.readFileSync("src/pages/xos/XOSSignIn.jsx", "utf8");
+const orders = fs.readFileSync("src/pages/xos/XOSOrders.jsx", "utf8");
+const requests = fs.readFileSync("src/pages/xos/XOSRequests.jsx", "utf8");
+const xosData = fs.readFileSync("src/lib/useXosData.js", "utf8");
 const main = fs.readFileSync("src/main.jsx", "utf8");
 const auth = fs.readFileSync("src/lib/AuthContext.jsx", "utf8");
 const worker = fs.readFileSync("public/sw.js", "utf8");
@@ -35,27 +39,29 @@ if (shell.includes("/SignIn") || shell.includes("useSearchParams") || shell.incl
   fail("XOSAdminShell must not use shared SignIn, query params, localStorage, or jx_current_tenant.");
 }
 
-if (!shell.includes("XOS_BOUNDARY_ACTIVE") || !shell.includes("XOS Boundary Active") || !shell.includes("XOS LIVE BUILD e05b880 ACTIVE")) {
-  fail("XOSAdminShell must expose the visible live build marker and console boundary marker.");
+// XOS now uses a routed shell and extracted sign-in/module components.
+// Validate the current boundary rather than obsolete demo-build marker strings.
+const gateChecks = ["if (isLoadingAuth || gate.loading)", "if (gate.reason === 'site_not_configured')", "if (!isAuthenticated)", "if (!gate.allowed)", "<BrowserRouter>"];
+let previous = -1;
+for (const check of gateChecks) {
+  const next = shell.indexOf(check);
+  if (next <= previous) fail("XOS access gate ordering changed: " + check);
+  previous = next;
 }
-
-if (!shell.includes("signInWithPassword") || !shell.includes("signInWithOAuth") || !shell.includes("Continue with Google")) {
-  fail("XOSAdminShell must own both email/password and Google sign-in.");
+if (!shell.includes("<XOSSignIn />") || !signIn.includes("signInWithPassword") || !signIn.includes("signInWithOAuth") || !signIn.includes("Continue with Google")) {
+  fail("XOS must own email/password and Google sign-in.");
 }
-
-if (!shell.includes("listXosOrders") || !shell.includes("Read-only demo order progress") || !shell.includes("Available now")) {
-  fail("XOS Orders preview must stay inside the XOSAdminShell.");
+if (!shell.includes('path="orders" element={<XOSOrders gate={gate} />}') || !orders.includes("useXosOrders") || !xosData.includes("listXosOrders")) {
+  fail("XOS Orders must remain in the gated XOS route.");
 }
-
-if (!shell.includes("createXosRequest") || !shell.includes("New Request") || !shell.includes("Creates a tenant-scoped request for OPPS review.")) {
-  fail("XOS request creation must stay inside the XOSAdminShell.");
+if (!shell.includes('path="requests" element={<XOSRequests gate={gate} />}') || !requests.includes("createXosRequest")) {
+  fail("XOS request creation must remain in the gated XOS route.");
 }
-
 if (app.includes("get_xos_orders_for_host") || app.includes("listXosOrders") || app.includes("create_xos_request_for_host") || app.includes("createXosRequest")) {
   fail("OPPS app/root must not own XOS module RPCs.");
 }
 
-if (!shell.includes("redirectTo: `${window.location.origin}/`") || !shell.includes("window.location.replace(`${window.location.origin}/`)")) {
+if (!signIn.includes("redirectTo: `${window.location.origin}/`") || !signIn.includes("window.location.replace(`${window.location.origin}/`)")) {
   fail("XOS sign-in must return to the same XOS host root.");
 }
 
