@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ImageOff, Search } from 'lucide-react';
+import { ImageOff, Search, CheckCircle2, Circle, AlertCircle, LockKeyhole } from 'lucide-react';
 import { useXosOrderDetail, useXosOrders } from '@/lib/useXosData';
-import { getClientPaymentStatus, getClientSafeOrderStatus, getOrderStageDetail } from '@/lib/xosOrderStatus';
+import { getClientPaymentStatus, getClientSafeOrderStatus, getOrderStageDetail, getXosManufacturingTracking, isInvoiceManagedOrder } from '@/lib/xosOrderStatus';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, StatusBadge, formatCurrency, formatDate } from './xosUi';
@@ -16,6 +16,7 @@ const STATUS_FILTERS = [
   { value: 'shipped', label: 'Shipped' },
   { value: 'completed', label: 'Completed' },
   { value: 'on_hold', label: 'On Hold' },
+  { value: 'tracking_pending', label: 'Tracking pending' },
 ];
 
 function ItemThumb({ imageUrl, name }) {
@@ -86,6 +87,19 @@ function OrderItemsSection({ hostname, orderNumber, open }) {
   );
 }
 
+function ManufacturingTracking({order}) {
+  const tracking=getXosManufacturingTracking(order);
+  if(!tracking)return null;
+  return <section aria-label="Manufacturing progress" className="space-y-3 rounded-xl border border-zinc-200 p-4">
+    <div><p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Manufacturing journey</p><h3 className="mt-1 font-semibold text-zinc-900">Your production updates</h3><p className="mt-1 text-xs leading-5 text-zinc-500">Only verified milestones will be shown. Payment evidence and manufacturing progress are separate.</p></div>
+    <ol className="space-y-3">{tracking.steps.map(step=>{
+      const Icon=step.state==='recorded'?CheckCircle2:step.state==='review'?AlertCircle:Circle;
+      return <li key={step.key} className="flex items-start gap-2"><Icon aria-hidden="true" className={'mt-0.5 h-4 w-4 shrink-0 '+(step.state==='recorded'?'text-emerald-700':step.state==='review'?'text-amber-700':'text-zinc-400')}/><div className="min-w-0"><p className="text-sm font-medium text-zinc-900">{step.label}</p><p className="text-xs text-zinc-500">{step.key==='payment'?tracking.paymentLabel:step.state==='recorded'?'Link recorded':step.state==='review'?'Review required':'Verified update not available'}</p></div></li>;
+    })}</ol>
+    <div className="flex gap-2 rounded-lg bg-zinc-50 p-3 text-xs leading-5 text-zinc-600"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0"/>Collection, dispatch and delivery are not confirmed by an invoice status or an unverified legacy tracking reference.</div>
+  </section>;
+}
+
 function OrderDetailSheet({ order, hostname, onClose }) {
   const clientStatus = order ? getClientSafeOrderStatus(order) : null;
   const paymentStatus = order ? getClientPaymentStatus(order) : null;
@@ -113,7 +127,8 @@ function OrderDetailSheet({ order, hostname, onClose }) {
                 <p className="mt-2 text-sm leading-6 text-zinc-600">{getOrderStageDetail(order)}</p>
               </div>
 
-              {order.summary && (
+              <ManufacturingTracking order={order}/>
+              {order.summary && !isInvoiceManagedOrder(order) && (
                 <div className="rounded-lg bg-zinc-50 p-3">
                   <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Update</p>
                   <p className="mt-1 text-sm leading-6 text-zinc-700">{order.summary}</p>
@@ -143,7 +158,7 @@ function OrderDetailSheet({ order, hostname, onClose }) {
                     <dd className="mt-0.5 font-medium text-zinc-900">{order.client_name}</dd>
                   </div>
                 )}
-                {order.tracking_reference && (
+                {order.tracking_reference && !isInvoiceManagedOrder(order) && (
                   <div className="col-span-2">
                     <dt className="text-xs text-zinc-500">Tracking reference</dt>
                     <dd className="mt-0.5 font-medium text-zinc-900">{order.tracking_reference}</dd>
@@ -164,7 +179,8 @@ export default function XOSOrders({ gate }) {
   const { data, isLoading, error, refetch } = useXosOrders({ hostname: gate.hostname, limit: 50 });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [selectedOrderNumber, setSelectedOrderNumber] = useState(null);
+  const selectedOrder = !error && !isLoading ? (data || []).find(order=>order.order_number===selectedOrderNumber) || null : null;
 
   const filtered = useMemo(() => {
     const orders = data || [];
@@ -244,7 +260,7 @@ export default function XOSOrders({ gate }) {
                     <TableRow
                       key={order.order_number}
                       className="cursor-pointer"
-                      onClick={() => setSelectedOrder(order)}
+                      onClick={() => setSelectedOrderNumber(order.order_number)}
                     >
                       <TableCell className="font-medium text-zinc-900">{order.order_number}</TableCell>
                       <TableCell className="text-zinc-600">{order.client_name}</TableCell>
@@ -263,7 +279,7 @@ export default function XOSOrders({ gate }) {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-zinc-500">{order.tracking_reference || '—'}</TableCell>
+                      <TableCell className="text-zinc-500">{isInvoiceManagedOrder(order) ? 'Awaiting verified update' : order.tracking_reference || '—'}</TableCell>
                     </TableRow>
                   );
                 })}
@@ -280,7 +296,7 @@ export default function XOSOrders({ gate }) {
                 <button
                   key={order.order_number}
                   type="button"
-                  onClick={() => setSelectedOrder(order)}
+                  onClick={() => setSelectedOrderNumber(order.order_number)}
                   className="w-full rounded-xl border border-zinc-200 bg-white p-4 text-left"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -310,7 +326,7 @@ export default function XOSOrders({ gate }) {
         </>
       )}
 
-      <OrderDetailSheet order={selectedOrder} hostname={gate.hostname} onClose={() => setSelectedOrder(null)} />
+      <OrderDetailSheet order={selectedOrder} hostname={gate.hostname} onClose={() => setSelectedOrderNumber(null)} />
     </div>
   );
 }
