@@ -839,7 +839,7 @@ create table brands_private.rehearsal_customer_allocations(
 alter table brands_private.rehearsal_customer_allocations enable row level security;
 revoke all on brands_private.rehearsal_customer_allocations from public,anon,authenticated,service_role;
 create function brands_private.rehearsal_reservation_capacity()
-returns trigger language plpgsql security definer set search_path=pg_catalog as $
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
 declare v public.inventory_variants; s public.order_line_component_snapshots; o public.orders; target numeric; held numeric; old_id uuid; line_count int;
 begin
  if tg_op='UPDATE' then
@@ -862,13 +862,13 @@ begin
  select coalesce(sum(r.quantity),0) into held from public.inventory_variant_reservations r where r.inventory_variant_id=v.id and r.status='active' and r.id is distinct from old_id;
  if held<>trunc(held) or held+new.quantity>v.on_hand_qty then raise exception 'RESERVATION_CAPACITY_EXCEEDED' using errcode='23514';end if;
  return new;
-end $;
+end $$;
 revoke all on function brands_private.rehearsal_reservation_capacity() from public,anon,authenticated,service_role;
 create trigger brands_rehearsal_reservation_capacity before insert or update on public.inventory_variant_reservations for each row execute function brands_private.rehearsal_reservation_capacity();
 
 -- Protect every activated manufacturing order from legacy direct reservation paths.
 create function brands_private.rehearsal_allocation_hold()
-returns trigger language plpgsql security definer set search_path=pg_catalog as $
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
 begin
  if tg_op<>'INSERT' then
   if exists(select 1 from brands_private.rehearsal_activation_receipts a where a.order_id=old.order_id) then raise exception 'Brands allocation held' using errcode='42501';end if;
@@ -882,12 +882,12 @@ begin
     and (j->>'quantity')::numeric=new.quantity and j->>'key'=new.idempotency_key) then raise exception 'Brands allocation authority required' using errcode='42501';end if;
  end if;
  return new;
-end $;
+end $$;
 revoke all on function brands_private.rehearsal_allocation_hold() from public,anon,authenticated,service_role;
 create trigger aaa_brands_rehearsal_allocation_hold before insert or update or delete on public.inventory_variant_reservations for each row execute function brands_private.rehearsal_allocation_hold();
 
 create function public.rehearse_brands_allocate_received_stock(p_request_id uuid,p_order_id uuid,p_po_id uuid)
-returns jsonb language plpgsql security definer set search_path=pg_catalog as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
 declare a brands_private.rehearsal_activation_receipts; r brands_private.rehearsal_purchase_receipts; po public.purchase_orders; o public.orders; i public.opps_invoices; al brands_private.rehearsal_customer_allocations; d jsonb; x jsonb; s public.order_line_component_snapshots; item jsonb; plan jsonb:='[]'; ids uuid[]:='{}'; res jsonb; key text; required numeric; before_ledger jsonb; after_ledger jsonb; before_moves jsonb; after_moves jsonb; before_stock jsonb; after_stock jsonb; actual_ids uuid[]; purchased numeric;
 begin
  perform brands_private.require_preparation_reviewer();
@@ -948,7 +948,7 @@ begin
  if d->>'all_reserved' is distinct from 'true' or before_ledger is distinct from after_ledger or before_moves is distinct from after_moves or before_stock is distinct from after_stock or ids is distinct from actual_ids then raise exception 'Final allocation invariant';end if;
  update brands_private.rehearsal_customer_allocations set phase='frozen',reservation_ids=ids where order_id=o.id;
  return jsonb_build_object('order_id',o.id,'purchase_order_id',po.id,'reservation_ids',ids,'created_count',cardinality(ids),'all_reserved',true,'replayed',false,'release_enabled',false,'stock_deducted',false);
-end $;
+end $$;
 revoke all on function public.rehearse_brands_allocate_received_stock(uuid,uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.rehearse_brands_allocate_received_stock(uuid,uuid,uuid) to authenticated;
 
