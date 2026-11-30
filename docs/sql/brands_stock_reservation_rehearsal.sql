@@ -282,7 +282,7 @@ begin
  select coalesce(jsonb_agg(to_jsonb(p) order by p.id),'[]') into before_ledger from public.invoice_payments p where p.invoice_id=i.id;
  if before_ledger is distinct from a.ledger_snapshot then raise exception 'Ledger changed' using errcode='40001';end if;
  -- Lock all variants in deterministic order before refreshing availability.
- perform 1 from public.inventory_variants v join public.order_line_component_snapshots s on s.resolved_inventory_variant_id=v.id and s.tenant_id=v.tenant_id where s.order_id=o.id and s.tenant_id=a.tenant_id and s.is_current order by v.id for update of v;
+ perform 1 from public.inventory_variants v join public.order_line_component_snapshots snap on snap.resolved_inventory_variant_id=v.id and snap.tenant_id=v.tenant_id where snap.order_id=o.id and snap.tenant_id=a.tenant_id and snap.is_current order by v.id for update of v;
  d:=public.admin_get_brands_stock_preparation(p_request_id);
  if d->>'order_id' is distinct from o.id::text or d->>'verified_stock_coverage' is distinct from 'true' then raise exception 'STOCK_REVIEW_REQUIRED' using errcode='23514';end if;
  for x in select value from jsonb_array_elements(d->'rows') order by value->>'variant_id' loop
