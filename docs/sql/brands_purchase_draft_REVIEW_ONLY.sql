@@ -44,7 +44,7 @@ begin
  if ledger is distinct from a.ledger_snapshot then raise exception 'Ledger changed' using errcode='40001';end if;
  select * into prior from brands_private.rehearsal_purchase_receipts where order_id=o.id for update;
  if found then
- select * into po from public.purchase_orders where id=prior.po_id and linked_order_id=o.id and tenant_id=o.tenant_id and supplier_id=p_supplier_id and status='draft' and not is_archived and items=prior.items and total=prior.subtotal;
+ select z.* into po from public.purchase_orders z where z.id=prior.po_id and z.linked_order_id=o.id and z.tenant_id=o.tenant_id and z.supplier_id=p_supplier_id and z.status='draft' and not z.is_archived and z.items=prior.items and z.total=prior.subtotal;
  if po.id is null or prior.selection is distinct from normalized or prior.quote_reference is distinct from btrim(p_quote_reference) then raise exception 'Existing draft requires review' using errcode='40001';end if;
  return jsonb_build_object('purchase_order_id',po.id,'po_number',po.po_number,'replayed',true,'approval_enabled',false);
  end if;
