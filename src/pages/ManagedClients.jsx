@@ -107,11 +107,12 @@ export default function ManagedClients() {
   const open = () => setParams(previous => {const next = new URLSearchParams(previous);next.set("view","manufacturing");next.delete("section");next.delete("request");return next;});
   const back = () => setParams(previous => {const next = new URLSearchParams(previous);next.delete("view");next.delete("section");next.delete("request");return next;});
   const openProduction=()=>setParams(previous=>{const next=new URLSearchParams(previous);next.set("view","manufacturing");next.set("section","production");next.delete("request");return next;});
-  if (params.get("view") === "manufacturing") return <BrandsManufacturingWorkspace onBack={back} mode={params.get("section")==="production"?"production":"manufacturing"} initialRequestId={params.get("request")}/>;
-  return <ManagedClientsOverview onOpenManufacturing={canPreview ? open : null} onOpenProduction={canPreview ? openProduction : null}/>;
+  const openFulfilment=()=>setParams(previous=>{const next=new URLSearchParams(previous);next.set("view","manufacturing");next.set("section","fulfilment");next.delete("request");return next;});
+  if (params.get("view") === "manufacturing") return <BrandsManufacturingWorkspace onBack={back} mode={["production","fulfilment"].includes(params.get("section"))?params.get("section"):"manufacturing"} initialRequestId={params.get("request")}/>;
+  return <ManagedClientsOverview onOpenManufacturing={canPreview ? open : null} onOpenProduction={canPreview ? openProduction : null} onOpenFulfilment={canPreview ? openFulfilment : null}/>;
 }
 
-function ManagedClientsOverview({onOpenManufacturing,onOpenProduction}) {
+function ManagedClientsOverview({onOpenManufacturing,onOpenProduction,onOpenFulfilment}) {
   const [search, setSearch] = useState("");
   const [selectedKey, setSelectedKey] = useState(null);
   const [addingBrand, setAddingBrand] = useState(false);
@@ -156,6 +157,7 @@ function ManagedClientsOverview({onOpenManufacturing,onOpenProduction}) {
           <div className="flex flex-wrap gap-3">
             {onOpenManufacturing && <Button variant="outline" onClick={onOpenManufacturing}>Manufacturing workspace</Button>}
             {onOpenProduction && <Button variant="outline" onClick={onOpenProduction}>Production & quality</Button>}
+            {onOpenFulfilment && <Button variant="outline" onClick={onOpenFulfilment}>Fulfilment</Button>}
             <Button onClick={() => refetch()} variant="ghost" size="icon">
               <RefreshCw className="w-4 h-4" />
             </Button>
