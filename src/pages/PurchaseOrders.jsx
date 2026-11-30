@@ -1,4 +1,7 @@
 import React, { useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useWorkspace } from "@/lib/WorkspaceContext";
+import BrandsManufacturingWorkspace, { BRANDS_WORKSPACE_PREVIEW } from "@/components/managedClients/BrandsManufacturingWorkspace";
 import { dataClient } from "@/api/dataClient";
 import { listOppsTeamDirectory } from "@/lib/teamDirectory";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +36,15 @@ const statusConfig = {
 };
 
 export default function PurchaseOrders() {
+  const [params,setParams]=useSearchParams();
+  const {currentWorkspace}=useWorkspace();
+  const available=BRANDS_WORKSPACE_PREVIEW&&currentWorkspace?.slug==="joint-x";
+  const open=()=>setParams(previous=>{const next=new URLSearchParams(previous);next.set("view","manufacturing");next.delete("request");return next;});
+  const back=()=>setParams(previous=>{const next=new URLSearchParams(previous);next.delete("view");next.delete("request");return next;});
+  if(params.get("view")==="manufacturing")return <BrandsManufacturingWorkspace onBack={back} mode="purchasing" initialRequestId={params.get("request")}/>;
+  return <PurchaseOrdersOverview onOpenManufacturing={available?open:null}/>;
+}
+function PurchaseOrdersOverview({onOpenManufacturing}) {
   const [showForm, setShowForm] = useState(false);
   const [editingPO, setEditingPO] = useState(null);
   const [selectedPO, setSelectedPO] = useState(null);
@@ -367,7 +379,8 @@ export default function PurchaseOrders() {
               </div>
             )}
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
+            {onOpenManufacturing&&<Button variant="outline" onClick={onOpenManufacturing}>Manufacturing requirements</Button>}
             <RefreshButton
               isRefreshing={usersFetching}
               onRefresh={() => {
