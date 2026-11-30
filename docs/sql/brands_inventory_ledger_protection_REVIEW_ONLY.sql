@@ -49,7 +49,7 @@ create trigger brands_rehearsal_variant_movement_guard before insert or update o
 
 create function public.rehearse_brands_count_stock(p_variant_id uuid,p_reference text,p_evidence text,p_count numeric,p_expected_balance numeric)
 returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
-declare v public.inventory_variants; c brands_private.rehearsal_stock_counts; cid uuid:=gen_random_uuid(); mid uuid:=gen_random_uuid(); stamp timestamptz:=clock_timestamp(); held numeric; ref text:=lower(btrim(p_reference));
+declare v public.inventory_variants; c brands_private.rehearsal_stock_counts; cid uuid:=gen_random_uuid(); mid uuid:=gen_random_uuid(); stamp timestamptz:=now(); held numeric; ref text:=lower(btrim(p_reference));
 begin
  perform brands_private.require_preparation_reviewer();
  if coalesce(public.current_user_app_role(),'') not in ('admin','manager') or current_setting('transaction_isolation')<>'read committed' then raise exception 'Stock count authority required' using errcode='42501';end if;
