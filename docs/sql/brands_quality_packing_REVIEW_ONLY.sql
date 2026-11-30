@@ -86,7 +86,7 @@ revoke all on function brands_private.rehearsal_quality_manifest(uuid,uuid) from
 
 create function public.rehearse_brands_inspect_quality(p_request_id uuid,p_order_id uuid,p_reference text,p_evidence text,p_lines jsonb)
 returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
-declare manifest jsonb; normalized jsonb; o public.orders; qc brands_private.rehearsal_quality_inspections; j jsonb; x jsonb; ok boolean:=true; target text; n bigint;
+declare manifest jsonb; normalized jsonb; o public.orders; qc brands_private.rehearsal_quality_inspections; matched jsonb; x jsonb; ok boolean:=true; target text; n bigint;
 begin
  manifest:=brands_private.rehearsal_quality_manifest(p_request_id,p_order_id);
  select * into o from public.orders where id=p_order_id;
@@ -96,8 +96,8 @@ begin
  if exists(select 1 from jsonb_array_elements(p_lines) j group by (j->>'reservation_id')::uuid having count(*)>1) then raise exception 'Duplicate inspection line' using errcode='22023';end if;
  select jsonb_agg(j order by (j->>'reservation_id')::uuid) into normalized from jsonb_array_elements(p_lines) j;
  for x in select value from jsonb_array_elements(normalized) loop
-  select value into j from jsonb_array_elements(manifest) where (value->>'reservation_id')::uuid=(x->>'reservation_id')::uuid;
-  if not found or (x->>'accepted_qty')::numeric<0 or (x->>'rejected_qty')::numeric<0 or (x->>'accepted_qty')::numeric<>trunc((x->>'accepted_qty')::numeric) or (x->>'rejected_qty')::numeric<>trunc((x->>'rejected_qty')::numeric) or (x->>'accepted_qty')::numeric+(x->>'rejected_qty')::numeric<>(j->>'quantity')::numeric then raise exception 'Inspection quantity mismatch' using errcode='22023';end if;
+  select value into matched from jsonb_array_elements(manifest) where (value->>'reservation_id')::uuid=(x->>'reservation_id')::uuid;
+  if not found or (x->>'accepted_qty')::numeric<0 or (x->>'rejected_qty')::numeric<0 or (x->>'accepted_qty')::numeric<>trunc((x->>'accepted_qty')::numeric) or (x->>'rejected_qty')::numeric<>trunc((x->>'rejected_qty')::numeric) or (x->>'accepted_qty')::numeric+(x->>'rejected_qty')::numeric<>(matched->>'quantity')::numeric then raise exception 'Inspection quantity mismatch' using errcode='22023';end if;
   if (x->>'rejected_qty')::numeric>0 or x->>'identity_ok'<>'true' or x->>'condition_ok'<>'true' then ok:=false;end if;
  end loop;
  select * into qc from brands_private.rehearsal_quality_inspections where order_id=o.id for update;
@@ -119,7 +119,7 @@ grant execute on function public.rehearse_brands_inspect_quality(uuid,uuid,text,
 
 create function public.rehearse_brands_pack_ready(p_request_id uuid,p_order_id uuid,p_reference text,p_evidence text,p_parcel_count integer,p_lines jsonb)
 returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
-declare manifest jsonb; normalized jsonb; o public.orders; qc brands_private.rehearsal_quality_inspections; pk brands_private.rehearsal_packing_records; j jsonb; x jsonb; n bigint;
+declare manifest jsonb; normalized jsonb; o public.orders; qc brands_private.rehearsal_quality_inspections; pk brands_private.rehearsal_packing_records; matched jsonb; x jsonb; n bigint;
 begin
  manifest:=brands_private.rehearsal_quality_manifest(p_request_id,p_order_id);
  select * into o from public.orders where id=p_order_id;
@@ -132,8 +132,8 @@ begin
  if exists(select 1 from jsonb_array_elements(p_lines) j group by (j->>'reservation_id')::uuid having count(*)>1) then raise exception 'Duplicate packing line' using errcode='22023';end if;
  select jsonb_agg(j order by (j->>'reservation_id')::uuid) into normalized from jsonb_array_elements(p_lines) j;
  for x in select value from jsonb_array_elements(normalized) loop
-  select value into j from jsonb_array_elements(manifest) where (value->>'reservation_id')::uuid=(x->>'reservation_id')::uuid;
-  if not found or (x->>'packed_qty')::numeric is distinct from (j->>'quantity')::numeric then raise exception 'Packing quantity mismatch' using errcode='22023';end if;
+  select value into matched from jsonb_array_elements(manifest) where (value->>'reservation_id')::uuid=(x->>'reservation_id')::uuid;
+  if not found or (x->>'packed_qty')::numeric is distinct from (matched->>'quantity')::numeric then raise exception 'Packing quantity mismatch' using errcode='22023';end if;
  end loop;
  select * into pk from brands_private.rehearsal_packing_records where order_id=o.id for update;
  if found then
