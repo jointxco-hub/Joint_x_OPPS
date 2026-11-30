@@ -44,7 +44,7 @@ begin
  select count(*),max((x->>'quantity')::numeric*s.quantity_per_unit) into line_count,target from jsonb_array_elements(o.products) x where x->>'line_id'=new.line_id and x->>'line_role'='product';
  if line_count<>1 or target is null or target<=0 or new.quantity<>trunc(new.quantity) or new.quantity<=0 or new.quantity>target then raise exception 'RESERVATION_QUANTITY_MISMATCH' using errcode='23514';end if;
  if exists(select 1 from public.inventory_variant_reservations r where r.inventory_variant_id=v.id and r.status='active' and r.tenant_id is distinct from v.tenant_id) then raise exception 'RESERVATION_TENANT_REVIEW' using errcode='23514';end if;
- select coalesce(sum(r.quantity-case when exists(select 1 from brands_private.rehearsal_customer_allocations a where a.order_id=r.order_id) then coalesce((select sum(p.quantity) from brands_private.rehearsal_stock_picks p where p.reservation_id=r.id and p.phase='frozen'),0) else 0 end),0) into held from public.inventory_variant_reservations r where r.inventory_variant_id=v.id and r.status='active' and r.id is distinct from old_id;
+ select coalesce(sum(r.quantity-case when exists(select 1 from brands_private.rehearsal_customer_allocations ca where ca.order_id=r.order_id) then coalesce((select sum(p.quantity) from brands_private.rehearsal_stock_picks p where p.reservation_id=r.id and p.phase='frozen'),0) else 0 end),0) into held from public.inventory_variant_reservations r where r.inventory_variant_id=v.id and r.status='active' and r.id is distinct from old_id;
  if held<>trunc(held) or held+new.quantity>v.on_hand_qty then raise exception 'RESERVATION_CAPACITY_EXCEEDED' using errcode='23514';end if;
  return new;
 end $$;
@@ -120,7 +120,7 @@ begin
  if exists(select 1 from public.inventory_movements m where m.related_reservation_id=rr.id and not exists(select 1 from brands_private.rehearsal_stock_picks p where p.movement_id=m.id and p.phase='frozen' and p.quantity=-m.quantity_delta and m.movement_type='order_pick')) then raise exception 'Pick ledger requires review' using errcode='23514';end if;
  remaining:=rr.quantity-picked-p_quantity;
  if remaining<0 then raise exception 'Pick exceeds remaining reservation' using errcode='23514';end if;
- select coalesce(sum(r.quantity-case when exists(select 1 from brands_private.rehearsal_customer_allocations a where a.order_id=r.order_id) then coalesce((select sum(p.quantity) from brands_private.rehearsal_stock_picks p where p.reservation_id=r.id and p.phase='frozen'),0) else 0 end),0) into held from public.inventory_variant_reservations r where r.inventory_variant_id=v.id and r.status='active';
+ select coalesce(sum(r.quantity-case when exists(select 1 from brands_private.rehearsal_customer_allocations ca where ca.order_id=r.order_id) then coalesce((select sum(p.quantity) from brands_private.rehearsal_stock_picks p where p.reservation_id=r.id and p.phase='frozen'),0) else 0 end),0) into held from public.inventory_variant_reservations r where r.inventory_variant_id=v.id and r.status='active';
  if held>v.on_hand_qty or held<0 or p_quantity>v.on_hand_qty then raise exception 'Reserved stock shortfall' using errcode='23514';end if;
  st:=case when remaining=0 then 'consumed' else 'active' end;
  insert into brands_private.rehearsal_stock_picks(id,order_id,tenant_id,reservation_id,variant_id,inventory_product_id,actor_id,pick_reference,evidence,quantity,before_qty,after_qty,result_status,phase)
