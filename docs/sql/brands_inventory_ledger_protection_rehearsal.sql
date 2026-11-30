@@ -1508,7 +1508,7 @@ create trigger brands_rehearsal_variant_movement_guard before insert or update o
 
 create function public.rehearse_brands_count_stock(p_variant_id uuid,p_reference text,p_evidence text,p_count numeric,p_expected_balance numeric)
 returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
-declare v public.inventory_variants; c brands_private.rehearsal_stock_counts; cid uuid:=gen_random_uuid(); mid uuid:=gen_random_uuid(); stamp timestamptz:=clock_timestamp(); held numeric; ref text:=lower(btrim(p_reference));
+declare v public.inventory_variants; c brands_private.rehearsal_stock_counts; cid uuid:=gen_random_uuid(); mid uuid:=gen_random_uuid(); stamp timestamptz:=now(); held numeric; ref text:=lower(btrim(p_reference));
 begin
  perform brands_private.require_preparation_reviewer();
  if coalesce(public.current_user_app_role(),'') not in ('admin','manager') or current_setting('transaction_isolation')<>'read committed' then raise exception 'Stock count authority required' using errcode='42501';end if;
@@ -1541,7 +1541,7 @@ begin
  if actor is null then raise exception 'Count reviewer missing';end if;
  perform set_config('brands.test.count_actor',actor::text,true);perform set_config('request.jwt.claim.sub',actor::text,true);
  begin update public.inventory_variants set on_hand_qty=99 where id=v.id;raise exception 'Direct stock update allowed';exception when insufficient_privilege then null;end;
- begin update public.inventory_variants set balance_verified_at=now() where id=v.id;raise exception 'Direct verification allowed';exception when insufficient_privilege then null;end;
+ begin update public.inventory_variants set balance_verified_at=now()+interval '1 hour' where id=v.id;raise exception 'Direct verification allowed';exception when insufficient_privilege then null;end;
  begin insert into public.inventory_movements(tenant_id,inventory_product_id,inventory_variant_id,movement_type,quantity_before,quantity_after,quantity_delta,reason,created_by) values(v.tenant_id,v.inventory_product_id,v.id,'count',3,3,0,'Forged count',actor);raise exception 'Forged movement accepted';exception when insufficient_privilege then null;end;
  begin
   d:=public.rehearse_brands_count_stock(v.id,'COUNT-SHORT','Fixture physical count evidence',2,3);
