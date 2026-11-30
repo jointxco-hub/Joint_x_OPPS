@@ -18,7 +18,7 @@ export function buildProductionBrief(row,data,timeline){
  const blankReview=accepted&&blankScope&&!nonblank;
  const linked=timeline?.stages?.find(x=>x.key==="order")?.state==="confirmed";
  const stockMatches=exactMap&&!!s&&Array.isArray(s.blockers)&&s.blockers.length===0&&stock.length===map.length&&new Set(stock.map(r=>r?.variant_id)).size===stock.length&&map.every(r=>stock.some(x=>x?.variant_id===r.variant_id&&x.required_qty===r.quantity));
- const reserved=stockMatches&&linked&&timeline?.stages?.find(x=>x.key==="allocation")?.state==="confirmed"&&s.order_id===data?.payment?.order_id&&stock.every(x=>x.status==="reserved"&&x.own_reserved_qty===x.required_qty);
+ const reserved=stockMatches&&!timeline?.inconsistent&&linked&&timeline?.stages?.find(x=>x.key==="allocation")?.state==="confirmed"&&s.order_id===data?.payment?.order_id&&stock.every(x=>x.status==="reserved"&&x.own_reserved_qty===x.required_qty);
  let state="configuration_unavailable";
  if(row?.status==="closed")state="closed";
  else if(timeline?.inconsistent)state="reconcile";
