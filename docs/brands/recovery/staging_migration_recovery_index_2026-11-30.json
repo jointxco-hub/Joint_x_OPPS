@@ -1,0 +1,3801 @@
+{
+  "project": "staging",
+  "project_ref": "tijiamrfnxrbitafiflj",
+  "date": "2026-11-30",
+  "hash_contract": "SHA-256 of UTF8 to_jsonb(statements)::text; SQL array order preserved. Git SHA-1 match compares joined statements with newline, with or without one trailing LF. Version/name matching alone does not establish content equivalence.",
+  "scope": [
+    [
+      "Joint_x_OPPS",
+      "main"
+    ],
+    [
+      "Joint_x_OPPS",
+      "chore/reconcile-shared-supabase-migrations"
+    ],
+    [
+      "Joint_x_OPPS",
+      "feature/106-cafe-visibility-qr"
+    ],
+    [
+      "Joint_x_OPPS",
+      "feature/brands-21-merchant-management"
+    ],
+    [
+      "x-lab",
+      "main"
+    ],
+    [
+      "x-lab",
+      "feature/account-brand-workspace-blueprints"
+    ],
+    [
+      "XLAB-OS",
+      "main"
+    ],
+    [
+      "quick-solution-cafe",
+      "main"
+    ]
+  ],
+  "counts": {
+    "byte_match_joined_ledger": 26,
+    "version_match_sql_unverified": 41,
+    "ledger_sql_only": 161,
+    "missing_sql": 1
+  },
+  "entries": [
+    {
+      "version": "20260902061034",
+      "name": "staging_cleanup_drop_phd_baselines",
+      "statement_count": 1,
+      "sql_chars": 96,
+      "statements_sha256": "633f83de2cc5659ebd3f9045b99f6d8d65fd8793226e07211decaa009af13082",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260902062927",
+      "name": "xos_price_composition_p1_schema_20260902090000",
+      "statement_count": 1,
+      "sql_chars": 27230,
+      "statements_sha256": "6b8686cfbadf55aa10e6195f97a0d795ceda4abcb895ab75c2d8676bc9430783",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260902063038",
+      "name": "xos_price_composition_p3_xlab_transaction_snapshot_20260902100000",
+      "statement_count": 1,
+      "sql_chars": 22655,
+      "statements_sha256": "4df8279a6dd572da5d374b8dd9a7e55e8425b2b1734113393681faeec769490c",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260902063154",
+      "name": "xos_price_composition_p4_opps_expansion_20260902110000",
+      "statement_count": 1,
+      "sql_chars": 25507,
+      "statements_sha256": "5815366413555b009bebea153d335cf976554bd46c2de8a012f1460bc498e3e1",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260902063248",
+      "name": "xos_price_composition_p5_invoice_total_validation_20260902120000",
+      "statement_count": 1,
+      "sql_chars": 17228,
+      "statements_sha256": "4d73670bdd756e069a28ad8bd9d16bed9591800874e74e503f016a03a89c4433",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260902063353",
+      "name": "xos_price_composition_p6_customer_projections_20260902130000",
+      "statement_count": 1,
+      "sql_chars": 26155,
+      "statements_sha256": "5e7f4bcaea165ff781f7b23f1f08c70b782a532afb6a32a51d08ed47bf761860",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260903090000",
+      "name": "shared_shipping_s1",
+      "statement_count": 0,
+      "sql_chars": 0,
+      "statements_sha256": null,
+      "status": "missing_sql",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260906090000",
+      "name": "quotes_q1_canonical_schema",
+      "statement_count": 1,
+      "sql_chars": 47121,
+      "statements_sha256": "87155a5eac7b5962938e507c0baf5397c85f8aee88fb6a60cae19d943fe4d320",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260906090000_quotes_q1_canonical_schema.sql",
+          "version": "20260906090000",
+          "name": "quotes_q1_canonical_schema",
+          "sha": "af30ea243abd8f141bb2ae7e2dcba1eff8994e1d"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260906090000_quotes_q1_canonical_schema.sql",
+          "version": "20260906090000",
+          "name": "quotes_q1_canonical_schema",
+          "sha": "af30ea243abd8f141bb2ae7e2dcba1eff8994e1d"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260906090000_quotes_q1_canonical_schema.sql",
+          "version": "20260906090000",
+          "name": "quotes_q1_canonical_schema",
+          "sha": "af30ea243abd8f141bb2ae7e2dcba1eff8994e1d"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260906100000",
+      "name": "quotes_q2_5_published_revision",
+      "statement_count": 1,
+      "sql_chars": 6840,
+      "statements_sha256": "94b65c2c5b0c6e8eb7bb687a1eb4b36b13e82d3445d9ece25ac78e082ae5c73a",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260906100000_quotes_q2_5_published_revision.sql",
+          "version": "20260906100000",
+          "name": "quotes_q2_5_published_revision",
+          "sha": "a1da6d4aab1e69cdbadfb639ef1ccb2b80a9c6cb"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260906100000_quotes_q2_5_published_revision.sql",
+          "version": "20260906100000",
+          "name": "quotes_q2_5_published_revision",
+          "sha": "a1da6d4aab1e69cdbadfb639ef1ccb2b80a9c6cb"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260906100000_quotes_q2_5_published_revision.sql",
+          "version": "20260906100000",
+          "name": "quotes_q2_5_published_revision",
+          "sha": "a1da6d4aab1e69cdbadfb639ef1ccb2b80a9c6cb"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260906120000",
+      "name": "quotes_q3_public_route",
+      "statement_count": 1,
+      "sql_chars": 27058,
+      "statements_sha256": "c533c36107eadc8d3448323d9dec9c241d062b635d1fd0dc75210b283eb44f25",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260906120000_quotes_q3_public_route.sql",
+          "version": "20260906120000",
+          "name": "quotes_q3_public_route",
+          "sha": "49636c5e5a7f91c540b339928377f04af47c032a"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260906120000_quotes_q3_public_route.sql",
+          "version": "20260906120000",
+          "name": "quotes_q3_public_route",
+          "sha": "49636c5e5a7f91c540b339928377f04af47c032a"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260906120000_quotes_q3_public_route.sql",
+          "version": "20260906120000",
+          "name": "quotes_q3_public_route",
+          "sha": "49636c5e5a7f91c540b339928377f04af47c032a"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260907062629",
+      "name": "record_manual_invoice_payment",
+      "statement_count": 1,
+      "sql_chars": 10683,
+      "statements_sha256": "c423a09ca8e21262e28d038f6e937ab4c9b893804d797d1f74c831cf81eb6933",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260907120000_record_manual_invoice_payment.sql",
+          "version": "20260907120000",
+          "name": "record_manual_invoice_payment",
+          "sha": "d4be69e4f6f2c9bfe5d1d3e693655e70b23d0cde"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260907120000_record_manual_invoice_payment.sql",
+          "version": "20260907120000",
+          "name": "record_manual_invoice_payment",
+          "sha": "d4be69e4f6f2c9bfe5d1d3e693655e70b23d0cde"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260907120000_record_manual_invoice_payment.sql",
+          "version": "20260907120000",
+          "name": "record_manual_invoice_payment",
+          "sha": "d4be69e4f6f2c9bfe5d1d3e693655e70b23d0cde"
+        }
+      ]
+    },
+    {
+      "version": "20260907103353",
+      "name": "payment_proof_storage_hardening",
+      "statement_count": 1,
+      "sql_chars": 2136,
+      "statements_sha256": "7e9cb89cbc03cd6faf6e215717d213f2f3359e4e3061724f5d3ca05fc6ad1ae8",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260907140000_payment_proof_storage_hardening.sql",
+          "version": "20260907140000",
+          "name": "payment_proof_storage_hardening",
+          "sha": "830b6ef121197b0df63f0e23dc9cd4ff19438c13"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260907140000_payment_proof_storage_hardening.sql",
+          "version": "20260907140000",
+          "name": "payment_proof_storage_hardening",
+          "sha": "830b6ef121197b0df63f0e23dc9cd4ff19438c13"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260907140000_payment_proof_storage_hardening.sql",
+          "version": "20260907140000",
+          "name": "payment_proof_storage_hardening",
+          "sha": "830b6ef121197b0df63f0e23dc9cd4ff19438c13"
+        }
+      ]
+    },
+    {
+      "version": "20260907120000",
+      "name": "record_manual_invoice_payment",
+      "statement_count": 11,
+      "sql_chars": 18989,
+      "statements_sha256": "dbc40cd1cb7c8c058a0e8534c9a6d2258fe7b8d922c558eeed76814cdb52132b",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260907120000_record_manual_invoice_payment.sql",
+          "version": "20260907120000",
+          "name": "record_manual_invoice_payment",
+          "sha": "d4be69e4f6f2c9bfe5d1d3e693655e70b23d0cde"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260907120000_record_manual_invoice_payment.sql",
+          "version": "20260907120000",
+          "name": "record_manual_invoice_payment",
+          "sha": "d4be69e4f6f2c9bfe5d1d3e693655e70b23d0cde"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260907120000_record_manual_invoice_payment.sql",
+          "version": "20260907120000",
+          "name": "record_manual_invoice_payment",
+          "sha": "d4be69e4f6f2c9bfe5d1d3e693655e70b23d0cde"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260907130000",
+      "name": "manual_payment_operation_key_and_proof",
+      "statement_count": 53,
+      "sql_chars": 39770,
+      "statements_sha256": "33e2c8fe41fb47d1a384536412a83a7defc1bd957a7d2cdb35987bf1cd8fa522",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260907130000_manual_payment_operation_key_and_proof.sql",
+          "version": "20260907130000",
+          "name": "manual_payment_operation_key_and_proof",
+          "sha": "36e91cf1e449fe3fc0de4e1944f08bec767700d4"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260907130000_manual_payment_operation_key_and_proof.sql",
+          "version": "20260907130000",
+          "name": "manual_payment_operation_key_and_proof",
+          "sha": "36e91cf1e449fe3fc0de4e1944f08bec767700d4"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260907130000_manual_payment_operation_key_and_proof.sql",
+          "version": "20260907130000",
+          "name": "manual_payment_operation_key_and_proof",
+          "sha": "36e91cf1e449fe3fc0de4e1944f08bec767700d4"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260907140000",
+      "name": "payment_proof_storage_hardening",
+      "statement_count": 15,
+      "sql_chars": 4055,
+      "statements_sha256": "c2a1ac1bdf4f3ce6a6e10f68c0f3b32ed676c8380eac45221e3509a82cef7475",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260907140000_payment_proof_storage_hardening.sql",
+          "version": "20260907140000",
+          "name": "payment_proof_storage_hardening",
+          "sha": "830b6ef121197b0df63f0e23dc9cd4ff19438c13"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260907140000_payment_proof_storage_hardening.sql",
+          "version": "20260907140000",
+          "name": "payment_proof_storage_hardening",
+          "sha": "830b6ef121197b0df63f0e23dc9cd4ff19438c13"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260907140000_payment_proof_storage_hardening.sql",
+          "version": "20260907140000",
+          "name": "payment_proof_storage_hardening",
+          "sha": "830b6ef121197b0df63f0e23dc9cd4ff19438c13"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260907150000",
+      "name": "staging_storage_perimeter_alignment",
+      "statement_count": 29,
+      "sql_chars": 10751,
+      "statements_sha256": "fecc175be4f6a1a84e21ee980f3909be2812d2193ba088c06ae50d9150ec7197",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260907160000",
+      "name": "fix_manual_payment_opps_order_id_text_cast",
+      "statement_count": 8,
+      "sql_chars": 13837,
+      "statements_sha256": "285c22d998200b772ab827bb4b9023286fe33e3fff0ae869b46b8c1c8f5f0694",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260907160000_fix_manual_payment_opps_order_id_text_cast.sql",
+          "version": "20260907160000",
+          "name": "fix_manual_payment_opps_order_id_text_cast",
+          "sha": "e756c4b50d72429589e8f314fe65beb03cad7f24"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260907160000_fix_manual_payment_opps_order_id_text_cast.sql",
+          "version": "20260907160000",
+          "name": "fix_manual_payment_opps_order_id_text_cast",
+          "sha": "e756c4b50d72429589e8f314fe65beb03cad7f24"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260907160000_fix_manual_payment_opps_order_id_text_cast.sql",
+          "version": "20260907160000",
+          "name": "fix_manual_payment_opps_order_id_text_cast",
+          "sha": "e756c4b50d72429589e8f314fe65beb03cad7f24"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260907170102",
+      "name": "staging_storage_perimeter_alignment",
+      "statement_count": 1,
+      "sql_chars": 6525,
+      "statements_sha256": "7e05038236dac9735a36cc92810a2874a09dd8fc78138b2c6458dbc3408f93f4",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260909120000",
+      "name": "canonical_placement_artwork_matching",
+      "statement_count": 11,
+      "sql_chars": 11528,
+      "statements_sha256": "400e28142a34f8d92b199d25859a8cf899da1ee6446b9830ee70438756703372",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260909120000_canonical_placement_artwork_matching.sql",
+          "version": "20260909120000",
+          "name": "canonical_placement_artwork_matching",
+          "sha": "1ac873ed6095c9c4e690bff6783ad11332abd02e"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260909120000_canonical_placement_artwork_matching.sql",
+          "version": "20260909120000",
+          "name": "canonical_placement_artwork_matching",
+          "sha": "1ac873ed6095c9c4e690bff6783ad11332abd02e"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260909120000_canonical_placement_artwork_matching.sql",
+          "version": "20260909120000",
+          "name": "canonical_placement_artwork_matching",
+          "sha": "1ac873ed6095c9c4e690bff6783ad11332abd02e"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260912130000",
+      "name": "orders_client_product_reuse_phase1_compose",
+      "statement_count": 20,
+      "sql_chars": 31404,
+      "statements_sha256": "0ec28af913b6f3b19c14de063d5c08c286b977414fbc07f095f236b872a6ec45",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "x-lab",
+          "ref": "main",
+          "path": "supabase/migrations/20260912130000_orders_client_product_reuse_phase1_compose.sql",
+          "version": "20260912130000",
+          "name": "orders_client_product_reuse_phase1_compose",
+          "sha": "e32eb26c1b8ebbdae5b6d4da38029b50e41ea3d8"
+        },
+        {
+          "repo": "x-lab",
+          "ref": "feature/account-brand-workspace-blueprints",
+          "path": "supabase/migrations/20260912130000_orders_client_product_reuse_phase1_compose.sql",
+          "version": "20260912130000",
+          "name": "orders_client_product_reuse_phase1_compose",
+          "sha": "e32eb26c1b8ebbdae5b6d4da38029b50e41ea3d8"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260912140000",
+      "name": "orders_client_product_reuse_phase1_production_deps",
+      "statement_count": 7,
+      "sql_chars": 5651,
+      "statements_sha256": "fc854e25c54de539841121c7463a01e043a87a2fd9bad19991ce7354cbcbf42f",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "x-lab",
+          "ref": "main",
+          "path": "supabase/migrations/20260912140000_orders_client_product_reuse_phase1_production_deps.sql",
+          "version": "20260912140000",
+          "name": "orders_client_product_reuse_phase1_production_deps",
+          "sha": "b65c0332b3b39c02a1dfd04841775730fed09e88"
+        },
+        {
+          "repo": "x-lab",
+          "ref": "feature/account-brand-workspace-blueprints",
+          "path": "supabase/migrations/20260912140000_orders_client_product_reuse_phase1_production_deps.sql",
+          "version": "20260912140000",
+          "name": "orders_client_product_reuse_phase1_production_deps",
+          "sha": "b65c0332b3b39c02a1dfd04841775730fed09e88"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913110000",
+      "name": "invoice_payfast_payment",
+      "statement_count": 12,
+      "sql_chars": 22047,
+      "statements_sha256": "82562c50152235eb4acef34780ac01e3813bafbe52c989a50054688d8a8b99e2",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260913110000_invoice_payfast_payment.sql",
+          "version": "20260913110000",
+          "name": "invoice_payfast_payment",
+          "sha": "ebd653da13cf01b2110730bbfef2efbd34eb3d5c"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260913110000_invoice_payfast_payment.sql",
+          "version": "20260913110000",
+          "name": "invoice_payfast_payment",
+          "sha": "ebd653da13cf01b2110730bbfef2efbd34eb3d5c"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260913110000_invoice_payfast_payment.sql",
+          "version": "20260913110000",
+          "name": "invoice_payfast_payment",
+          "sha": "ebd653da13cf01b2110730bbfef2efbd34eb3d5c"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913155351",
+      "name": "qs_03_quick_solution_foundation",
+      "statement_count": 1,
+      "sql_chars": 27637,
+      "statements_sha256": "ab04fd31673290ecab5f9dabd07bfc83329ea6b93bebe1b12f6adeae8008e8e2",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913155351_qs_03_quick_solution_foundation.sql",
+          "version": "20260913155351",
+          "name": "qs_03_quick_solution_foundation",
+          "sha": "4a323df9896a0236477bcc341673d9544e5908b5"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913163918",
+      "name": "qs_03_1_file_schema",
+      "statement_count": 1,
+      "sql_chars": 1744,
+      "statements_sha256": "b6127001dbb4507c2c3477268f5d91121658a5b0bea0b888344c9a117a8fe30e",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913163918_qs_03_1_file_schema.sql",
+          "version": "20260913163918",
+          "name": "qs_03_1_file_schema",
+          "sha": "14f0c0de24b2b1f0a84103d6bfc86a73494379f7"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913163950",
+      "name": "qs_03_1_upload_tokens",
+      "statement_count": 1,
+      "sql_chars": 11945,
+      "statements_sha256": "3cf3437046f0fceed00a86fd4c19df790dd87ac97d1c8fb8c845b45d8658ef5c",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913163950_qs_03_1_upload_tokens.sql",
+          "version": "20260913163950",
+          "name": "qs_03_1_upload_tokens",
+          "sha": "45b6513fe29fd8bea2dce2be0b97e65db3f36a97"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913164013",
+      "name": "qs_03_1_admin_catalog",
+      "statement_count": 1,
+      "sql_chars": 5408,
+      "statements_sha256": "686795b26f48177a9149bf03b07aa7d9d757980de9dc9337b7bd0eb545e317d3",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913164013_qs_03_1_admin_catalog.sql",
+          "version": "20260913164013",
+          "name": "qs_03_1_admin_catalog",
+          "sha": "8333391527aaabf0468d336faafcca6c2aa7927b"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913164400",
+      "name": "qs_03_1_upload_token_crypto_fix",
+      "statement_count": 1,
+      "sql_chars": 8844,
+      "statements_sha256": "bf0a1c8d93847270ef7d0d3aad696dc1e04c0e7eb0877cee341e5baf235ab1fd",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913164400_qs_03_1_upload_token_crypto_fix.sql",
+          "version": "20260913164400",
+          "name": "qs_03_1_upload_token_crypto_fix",
+          "sha": "0c1c95fd6782d48d249bb3d88e1d4c2be6f774ac"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913174927",
+      "name": "qs_04a_opps_handoff_boundary",
+      "statement_count": 1,
+      "sql_chars": 19157,
+      "statements_sha256": "b6a01e0545055f0236c2f189176555c03a8e8427f991525aad2697e83e866d1d",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913174927_qs_04a_opps_handoff_boundary.sql",
+          "version": "20260913174927",
+          "name": "qs_04a_opps_handoff_boundary",
+          "sha": "d8cb11accf14bf778a8d97ebb43ad90135297011"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913175200",
+      "name": "qs_04a_rpc_grants_hardening",
+      "statement_count": 1,
+      "sql_chars": 636,
+      "statements_sha256": "546afa4338000ea89e11666e956e3160fc8bfc85ed11f6959b3b324efa123c08",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913175300_qs_04a_rpc_grants_hardening.sql",
+          "version": "20260913175300",
+          "name": "qs_04a_rpc_grants_hardening",
+          "sha": "bfd828883a7959bd8a675425e84935fbc6316065"
+        }
+      ]
+    },
+    {
+      "version": "20260913175749",
+      "name": "qs_04b_create_opps_order",
+      "statement_count": 1,
+      "sql_chars": 12596,
+      "statements_sha256": "16b4b778ce8cb33066e9116e5c2a61770e855a7e7db0105a2c9dd1b6ea810d2f",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913175749_qs_04b_create_opps_order.sql",
+          "version": "20260913175749",
+          "name": "qs_04b_create_opps_order",
+          "sha": "86ae46cc38d25fdfdab87d8561473021c5b70dca"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913175900",
+      "name": "qs_04b_backend_acceptance_access",
+      "statement_count": 1,
+      "sql_chars": 12143,
+      "statements_sha256": "6e10d6ded93cdf76cb63d7a4652523f167df68d8061eee3e0cf9f8469d9db84b",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913175900_qs_04b_backend_acceptance_access.sql",
+          "version": "20260913175900",
+          "name": "qs_04b_backend_acceptance_access",
+          "sha": "dce250bb19a8e4324387d4c9101046476c01cce4"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913182227",
+      "name": "qs_04c_1_handoff_queue_payload",
+      "statement_count": 1,
+      "sql_chars": 2096,
+      "statements_sha256": "21179e61dd669e070c878521b52a43c6ca496f3f88411c206067a36a9854775e",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913182227_qs_04c_1_handoff_queue_payload.sql",
+          "version": "20260913182227",
+          "name": "qs_04c_1_handoff_queue_payload",
+          "sha": "107c145ab46926cfceb301707662374248eb5def"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913182534",
+      "name": "qs_04c_1_sent_preview_stability",
+      "statement_count": 1,
+      "sql_chars": 5090,
+      "statements_sha256": "99943c07b0d041455d584655d093b2c1b5cc7242b5cc77969d21a9d4d119b03d",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913182534_qs_04c_1_sent_preview_stability.sql",
+          "version": "20260913182534",
+          "name": "qs_04c_1_sent_preview_stability",
+          "sha": "6246fbe76da9ab04ce553aa2533a6d7d14d6c4fe"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913183706",
+      "name": "qs_05_quick_points_admin",
+      "statement_count": 1,
+      "sql_chars": 18690,
+      "statements_sha256": "69c255876f599faefc59548eb734d96673be16db2b63b473f252e0fb798a05f3",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913183706_qs_05_quick_points_admin.sql",
+          "version": "20260913183706",
+          "name": "qs_05_quick_points_admin",
+          "sha": "9e72e1705172295846b0223abf160a18685c191d"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913185224",
+      "name": "qs_06_easy_locate_verified_links",
+      "statement_count": 1,
+      "sql_chars": 10422,
+      "statements_sha256": "9c7e1442d0b1a056bd629f632f7a7f0d9b7514f9ebaab1adb19dc9f672187cdb",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913185224_qs_06_easy_locate_verified_links.sql",
+          "version": "20260913185224",
+          "name": "qs_06_easy_locate_verified_links",
+          "sha": "09a556a6fb49d9d26825c7413d824845375d212c"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913185354",
+      "name": "qs_06_verified_link_guard",
+      "statement_count": 1,
+      "sql_chars": 1099,
+      "statements_sha256": "64c42cb580b651eca062f56403c66035d3b54c1704ca5619451bf9c530946461",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913185354_qs_06_verified_link_guard.sql",
+          "version": "20260913185354",
+          "name": "qs_06_verified_link_guard",
+          "sha": "1761f79da6ab462be417c5d1686b66360a4697af"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913190841",
+      "name": "qs_07_customer_fulfilment_choices",
+      "statement_count": 1,
+      "sql_chars": 7208,
+      "statements_sha256": "7789ce2b896463ae590af74fc1ca0edeae86e4375f99e8deaec577d9d5965f85",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913190841_qs_07_customer_fulfilment_choices.sql",
+          "version": "20260913190841",
+          "name": "qs_07_customer_fulfilment_choices",
+          "sha": "fa30a92c5302730f25972d258772ec872d1bde6c"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913192434",
+      "name": "qs_07_1_collection_point_visibility",
+      "statement_count": 1,
+      "sql_chars": 10356,
+      "statements_sha256": "6ef3b47f94828d6c4d674ffeb8d0c131e880f8a49df761ce9e8728d7bf3c7185",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913192900_qs_07_1_collection_point_visibility.sql",
+          "version": "20260913192900",
+          "name": "qs_07_1_collection_point_visibility",
+          "sha": "e5780ef250e65a87273041c2d1143ff8f66f8cd6"
+        }
+      ]
+    },
+    {
+      "version": "20260913193609",
+      "name": "qs_08_payfast_payment_foundation",
+      "statement_count": 1,
+      "sql_chars": 20465,
+      "statements_sha256": "b49a304df17068af7d2902df3aedf8f2517d23413dae0b5b00734fcf6ab887dd",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913193609_qs_08_payfast_payment_foundation.sql",
+          "version": "20260913193609",
+          "name": "qs_08_payfast_payment_foundation",
+          "sha": "ffb84496eca0e681bd699bb25641374dfd33f790"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913193947",
+      "name": "qs_08_delivery_payment_guard",
+      "statement_count": 1,
+      "sql_chars": 2780,
+      "statements_sha256": "e5a0e6c9bfe961970bafdc5a1bc49e873070d0f5169a9a6703a54ad3ea68f0e9",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913193947_qs_08_delivery_payment_guard.sql",
+          "version": "20260913193947",
+          "name": "qs_08_delivery_payment_guard",
+          "sha": "d6d9e18fd489e8a50b0fc6e711a069ed2b435834"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913195406",
+      "name": "qs_08_2_public_payment_rpc_bridge",
+      "statement_count": 1,
+      "sql_chars": 934,
+      "statements_sha256": "cb2e288736a3268dd93e51348c64cfe35e427d0e7aaeafba8defaf791132e22b",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913195416_qs_08_2_public_payment_rpc_bridge.sql",
+          "version": "20260913195416",
+          "name": "qs_08_2_public_payment_rpc_bridge",
+          "sha": "dbf92ebb219fae20d26527899cbabdffb1100a7a"
+        }
+      ]
+    },
+    {
+      "version": "20260913200459",
+      "name": "qs_08_3_itn_payment_bridge",
+      "statement_count": 1,
+      "sql_chars": 1867,
+      "statements_sha256": "3bdf4807d80918ca72d88e45454d87a80ae9e6349fb2abd6f0f7a07d49836b4b",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913200817_qs_08_3_itn_payment_bridge.sql",
+          "version": "20260913200817",
+          "name": "qs_08_3_itn_payment_bridge",
+          "sha": "614b8daff9103ebaf91c9eb18fb7ed1dc4136f87"
+        }
+      ]
+    },
+    {
+      "version": "20260913200542",
+      "name": "qs_08_3_payfast_itn_bridge",
+      "statement_count": 1,
+      "sql_chars": 590,
+      "statements_sha256": "01a46b6c76c9bc4c8530045f4c7f09d0212915679b5cc8c7a6ccfb04e7a12fa6",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913200552",
+      "name": "qs_08_3_payfast_noncomplete_bridge",
+      "statement_count": 1,
+      "sql_chars": 1224,
+      "statements_sha256": "2bc3116ecb4fadf6cd467087ce4bd115bcad142fca8d05f08fa1c731ff05ba5d",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913202423",
+      "name": "qs_09_secure_customer_tracking",
+      "statement_count": 1,
+      "sql_chars": 20397,
+      "statements_sha256": "6856d2fbc9896fbdaaa9889b90970e3fbabd798ae2af0b744ef5b30ee0614013",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913202423_qs_09_secure_customer_tracking.sql",
+          "version": "20260913202423",
+          "name": "qs_09_secure_customer_tracking",
+          "sha": "b5aafbc880ddd132b3ae88822925189f31a6660d"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913202552",
+      "name": "qs_09_staff_tracking_links",
+      "statement_count": 1,
+      "sql_chars": 1341,
+      "statements_sha256": "f8cdc83e22b9b5d1bbe4da734f9cd9ac5c1d798934f1b2c08e3ec457b8a189bf",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913202552_qs_09_staff_tracking_links.sql",
+          "version": "20260913202552",
+          "name": "qs_09_staff_tracking_links",
+          "sha": "fe55bb9b304ac76babfd098cdbf23e5169c6dc64"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913203520",
+      "name": "qs_09_1_sa_phone_tracking_normalization",
+      "statement_count": 1,
+      "sql_chars": 9891,
+      "statements_sha256": "128c5d7de792490985264b582514e7129b5d0713124cbd4d45b2440c5fda1b30",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260913203520_qs_09_1_sa_phone_tracking_normalization.sql",
+          "version": "20260913203520",
+          "name": "qs_09_1_sa_phone_tracking_normalization",
+          "sha": "8a64dc99aa4c7e40ed64b21c33236c00a97e6746"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913205421",
+      "name": "qs_10_workspace_access_foundation",
+      "statement_count": 1,
+      "sql_chars": 27936,
+      "statements_sha256": "14b7457b4a5bd475684fdf0e25c6664a1c485f77cfa8b5218fcd2c12f160107c",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913205524",
+      "name": "qs_10_1_expand_membership_roles",
+      "statement_count": 1,
+      "sql_chars": 443,
+      "statements_sha256": "131cb3c2d840272457cd60f846f15b183ab81675dbaf0c0432d726b4eb804618",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913205955",
+      "name": "qs_10_2_split_read_write_guards",
+      "statement_count": 1,
+      "sql_chars": 11521,
+      "statements_sha256": "0262ddd8134cf2c478cffd6e30e7b7b84d96b30c6f2042ea26792d94c36615d9",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913222131",
+      "name": "qs_10_3_workspace_bootstrap_direct_reads",
+      "statement_count": 1,
+      "sql_chars": 1024,
+      "statements_sha256": "ef5dfe3cac38ece2946677d77e818a25d49122615391a41e7aba3a90d002c8d6",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913232534",
+      "name": "qs_10_4_service_workflows_and_pipeline_sync_v2",
+      "statement_count": 1,
+      "sql_chars": 10592,
+      "statements_sha256": "0f37461c8a89321b438dea55e51127016add7c9e05641d8242b7c902a274aa7b",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913232729",
+      "name": "qs_10_5_backfill_service_production_methods",
+      "statement_count": 1,
+      "sql_chars": 806,
+      "statements_sha256": "1c0f225e61370a761893577f0c4c9480dbc5cc71eefcffec2ea4a7ad5c0afc71",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913234210",
+      "name": "qs_10_6_pipeline_bidirectional_sync",
+      "statement_count": 1,
+      "sql_chars": 2003,
+      "statements_sha256": "08129711a8108fff4fc37c0fbf8245b30fa9033bb173d910a94d13f59fa2c079",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260913234343",
+      "name": "qs_10_7_service_item_config_for_opps",
+      "statement_count": 1,
+      "sql_chars": 3233,
+      "statements_sha256": "5f0e49341fed8ea22283b9c174d9afc065394e20539e24f74d74680d2eee4249",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260914053333",
+      "name": "qs_10_8_snapshot_service_operations_on_opps_orders",
+      "statement_count": 1,
+      "sql_chars": 2349,
+      "statements_sha256": "d5b7def101aa5ccec4fb8e1df6b2d431ee2cbde327d0245fc96592e6b21e21dd",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260914053413",
+      "name": "qs_10_9_fix_operations_snapshot_missing_key",
+      "statement_count": 1,
+      "sql_chars": 1909,
+      "statements_sha256": "1e3536fb128f3e3a39bcec08cc7041357163f5202a13989d86c752470dcabdec",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260914055542",
+      "name": "qs_10_10_guarded_lifecycle_permissions",
+      "statement_count": 1,
+      "sql_chars": 8118,
+      "statements_sha256": "34fcb4a9962626a8363b566b3848873d29704575170eef7512610b29fd5278a8",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260914055913",
+      "name": "qs_10_11_separate_production_edit_permission",
+      "statement_count": 1,
+      "sql_chars": 5500,
+      "statements_sha256": "c8fe1964f4e622227eb9b472bba01c619fc8bc5a7b728358a0df7c0cade640d9",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260914064105",
+      "name": "qs_10_12_sync_ready_lifecycle_to_service_stage",
+      "statement_count": 1,
+      "sql_chars": 3326,
+      "statements_sha256": "fbf026c1f1d8d7e64efc42af37cdc6e4b833f6e0889674734694286349a4f8a0",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260914070046",
+      "name": "qs_10_13_collection_tracker_collected_stage",
+      "statement_count": 1,
+      "sql_chars": 9449,
+      "statements_sha256": "b585bb31cbcf6bce0c5e85902ff5c9f4494fd2811879f3d4e92987368b251b89",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260914100000",
+      "name": "order_line_production_readiness",
+      "statement_count": 10,
+      "sql_chars": 21893,
+      "statements_sha256": "70f4fe6362de15b1023564d85cdbcef2cb51f1987feb51502a4d7c8c2a944aae",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260914100000_order_line_production_readiness.sql",
+          "version": "20260914100000",
+          "name": "order_line_production_readiness",
+          "sha": "59c2ce7234e4aea0a8ce9ef2907b5da7646133c7"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260914100000_order_line_production_readiness.sql",
+          "version": "20260914100000",
+          "name": "order_line_production_readiness",
+          "sha": "59c2ce7234e4aea0a8ce9ef2907b5da7646133c7"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260914100000_order_line_production_readiness.sql",
+          "version": "20260914100000",
+          "name": "order_line_production_readiness",
+          "sha": "59c2ce7234e4aea0a8ce9ef2907b5da7646133c7"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260914224816",
+      "name": "qs10_staff_new_order_catalog_pricing",
+      "statement_count": 1,
+      "sql_chars": 3421,
+      "statements_sha256": "26f805b9b03f11c7a9cc2eb15a0f72b05b713b97153703111a55b648560bff58",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260914224945",
+      "name": "qs10_staff_new_order_portable_rpc",
+      "statement_count": 1,
+      "sql_chars": 15878,
+      "statements_sha256": "dc90effc6695cb44527a0a38e12f300f1a9852f20ab474543b08026352fae654",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260915120000",
+      "name": "invoice_payfast_metadata_sanitization",
+      "statement_count": 7,
+      "sql_chars": 14518,
+      "statements_sha256": "4acb58e77a5ae208887d9095afbae6b0c435104da2c4a7e5bb9289d4803d0dc0",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260915120000_invoice_payfast_metadata_sanitization.sql",
+          "version": "20260915120000",
+          "name": "invoice_payfast_metadata_sanitization",
+          "sha": "6399ce96b477298559235d99a71920f0b798db35"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260915120000_invoice_payfast_metadata_sanitization.sql",
+          "version": "20260915120000",
+          "name": "invoice_payfast_metadata_sanitization",
+          "sha": "6399ce96b477298559235d99a71920f0b798db35"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260915120000_invoice_payfast_metadata_sanitization.sql",
+          "version": "20260915120000",
+          "name": "invoice_payfast_metadata_sanitization",
+          "sha": "6399ce96b477298559235d99a71920f0b798db35"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260915123329",
+      "name": "qs11_vinyl_stickers",
+      "statement_count": 1,
+      "sql_chars": 5737,
+      "statements_sha256": "5bc4cd139a191fede6e9073809b2c6aa363fff3f69a7e915d498d05ab9773724",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260915125759",
+      "name": "qs11_vinyl_stickers_catalog",
+      "statement_count": 1,
+      "sql_chars": 6085,
+      "statements_sha256": "e7f286b257cee30ea07cda610c7477392db9404946050707adb6659b572ebf70",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260915150000_qs11_vinyl_stickers_catalog.sql",
+          "version": "20260915150000",
+          "name": "qs11_vinyl_stickers_catalog",
+          "sha": "974e0fe8d427c2b013318f9625ae0c2acee27b7f"
+        }
+      ]
+    },
+    {
+      "version": "20260916090000",
+      "name": "quote_order_invoice_conversion",
+      "statement_count": 14,
+      "sql_chars": 14612,
+      "statements_sha256": "5c242b0de84d5c9cde6b776fdbfe5e07a412679ceca2b8ec32d73976832d2d42",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260916090000_quote_order_invoice_conversion.sql",
+          "version": "20260916090000",
+          "name": "quote_order_invoice_conversion",
+          "sha": "2966bb130f2037cab45db71df53139c9c48e68cd"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260916090000_quote_order_invoice_conversion.sql",
+          "version": "20260916090000",
+          "name": "quote_order_invoice_conversion",
+          "sha": "2966bb130f2037cab45db71df53139c9c48e68cd"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260916090000_quote_order_invoice_conversion.sql",
+          "version": "20260916090000",
+          "name": "quote_order_invoice_conversion",
+          "sha": "2966bb130f2037cab45db71df53139c9c48e68cd"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260917153627",
+      "name": "qs_13_3_multi_item_cart_order",
+      "statement_count": 1,
+      "sql_chars": 12790,
+      "statements_sha256": "7a3db6c472e854ba9bf0780bb7bc7083f288c78ca5c61f584bf904c3d6ae0669",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260917154500_qs_13_3_multi_item_cart_order.sql",
+          "version": "20260917154500",
+          "name": "qs_13_3_multi_item_cart_order",
+          "sha": "8e086cf345698ae867a4031d491feae328049e3b"
+        }
+      ]
+    },
+    {
+      "version": "20260917155011",
+      "name": "qs_13_4_multi_file_upload_limit",
+      "statement_count": 1,
+      "sql_chars": 4556,
+      "statements_sha256": "9741521371fd4be73fe9f81acd031ec41c18f38a002594712a485de3a963ddf4",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260917184245",
+      "name": "qs_13_4_3_document_instruction_pricing_validation",
+      "statement_count": 1,
+      "sql_chars": 7456,
+      "statements_sha256": "da956bca366a939770987cb5eb00e4dbad14cd3d37d3b0ea0cbb1c269549ed02",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260917184200_qs_13_4_3_document_instruction_pricing_validation.sql",
+          "version": "20260917184200",
+          "name": "qs_13_4_3_document_instruction_pricing_validation",
+          "sha": "c8a6227b606765791edc11374d207b9bbd1c3d14"
+        }
+      ]
+    },
+    {
+      "version": "20260918083237",
+      "name": "qs13_5b_auto_file_folders",
+      "statement_count": 1,
+      "sql_chars": 3569,
+      "statements_sha256": "74f1a1929e9ff8409e692cf484fb3f7f3f795a6bd41b2cbe5c73a88ebef8ddb9",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260918100000",
+      "name": "quote_direct_invoice_conversion",
+      "statement_count": 18,
+      "sql_chars": 27629,
+      "statements_sha256": "f0ae39951b410bd3c58849bfd122216863720048c896c86246c9ba5d6bc6ec84",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260918100000_quote_direct_invoice_conversion.sql",
+          "version": "20260918100000",
+          "name": "quote_direct_invoice_conversion",
+          "sha": "4dc466d7776de7dc73103116a7b7ca221405feac"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260918100000_quote_direct_invoice_conversion.sql",
+          "version": "20260918100000",
+          "name": "quote_direct_invoice_conversion",
+          "sha": "4dc466d7776de7dc73103116a7b7ca221405feac"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260918100000_quote_direct_invoice_conversion.sql",
+          "version": "20260918100000",
+          "name": "quote_direct_invoice_conversion",
+          "sha": "4dc466d7776de7dc73103116a7b7ca221405feac"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260918110000",
+      "name": "quote_order_client_mismatch_fix",
+      "statement_count": 13,
+      "sql_chars": 18392,
+      "statements_sha256": "0695e0ab846598c6948bfbc8fcb9810d6e8086bba9629683939ced813f8be7de",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260918110000_quote_order_client_mismatch_fix.sql",
+          "version": "20260918110000",
+          "name": "quote_order_client_mismatch_fix",
+          "sha": "38982fb0fdd7cb24f6d1048c8cc6461483202d94"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260918110000_quote_order_client_mismatch_fix.sql",
+          "version": "20260918110000",
+          "name": "quote_order_client_mismatch_fix",
+          "sha": "38982fb0fdd7cb24f6d1048c8cc6461483202d94"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260918110000_quote_order_client_mismatch_fix.sql",
+          "version": "20260918110000",
+          "name": "quote_order_client_mismatch_fix",
+          "sha": "38982fb0fdd7cb24f6d1048c8cc6461483202d94"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260918164020",
+      "name": "commercial_alert_outbox",
+      "statement_count": 1,
+      "sql_chars": 10713,
+      "statements_sha256": "3805b580ea3635937dc3f6b265f2f1f5a2e2fa86919fe33daeb033a1d6658258",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260918172929",
+      "name": "commercial_alert_dispatch_scheduler",
+      "statement_count": 1,
+      "sql_chars": 4061,
+      "statements_sha256": "fb320e3d720f07d0fc1cfe12679bf4d906e31f4a8e50dcc07e1ab8ec606c6802",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260919075334",
+      "name": "commercial_alert_dispatch_dedicated_secret",
+      "statement_count": 1,
+      "sql_chars": 2900,
+      "statements_sha256": "9e275e1348c2500af39f8a0233dd8941848813b2edf48e0612cbbf174713a365",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260920095722",
+      "name": "invoice_first_order_linking",
+      "statement_count": 1,
+      "sql_chars": 6098,
+      "statements_sha256": "80a597f8e1ba5d9e91bdda48afd96b072b75b308bba4337da94956cf518447a3",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260920173042",
+      "name": "quote_order_link_explicit_3arg",
+      "statement_count": 1,
+      "sql_chars": 8701,
+      "statements_sha256": "dcac658ee317c48a56cec69a380ca5346486eaded99143fa02cedaacd8683e95",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260920201855",
+      "name": "paxi_dispatch_gate",
+      "statement_count": 1,
+      "sql_chars": 8055,
+      "statements_sha256": "2fa3742db82be3c4572f9ef5b4bcd65a5cd616377c83b1273fbb0dafd6a9b0da",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260920180000_paxi_dispatch_gate.sql",
+          "version": "20260920180000",
+          "name": "paxi_dispatch_gate",
+          "sha": "9a8473d193b56d31978c39f1663b021820510038"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260920180000_paxi_dispatch_gate.sql",
+          "version": "20260920180000",
+          "name": "paxi_dispatch_gate",
+          "sha": "9a8473d193b56d31978c39f1663b021820510038"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260920180000_paxi_dispatch_gate.sql",
+          "version": "20260920180000",
+          "name": "paxi_dispatch_gate",
+          "sha": "9a8473d193b56d31978c39f1663b021820510038"
+        }
+      ]
+    },
+    {
+      "version": "20260920203138",
+      "name": "harden_paxi_dispatch_gate_functions",
+      "statement_count": 1,
+      "sql_chars": 389,
+      "statements_sha256": "77e95a300e4a09ef020855cfc8d3a429c19d47f4d7a24d1e69c53fa4ba9a96d4",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260920204500_harden_paxi_dispatch_gate_functions.sql",
+          "version": "20260920204500",
+          "name": "harden_paxi_dispatch_gate_functions",
+          "sha": "085b896d63cf80f9e3dd73a460ea35ce5da4ea08"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260920204500_harden_paxi_dispatch_gate_functions.sql",
+          "version": "20260920204500",
+          "name": "harden_paxi_dispatch_gate_functions",
+          "sha": "085b896d63cf80f9e3dd73a460ea35ce5da4ea08"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260920204500_harden_paxi_dispatch_gate_functions.sql",
+          "version": "20260920204500",
+          "name": "harden_paxi_dispatch_gate_functions",
+          "sha": "085b896d63cf80f9e3dd73a460ea35ce5da4ea08"
+        }
+      ]
+    },
+    {
+      "version": "20260921090000",
+      "name": "qs14_catalog_margin_photography",
+      "statement_count": 5,
+      "sql_chars": 28620,
+      "statements_sha256": "62ee48806587b3cd4ad23f8fe6ba1d450e764cd66a6687df0c9e2cc61621c4e0",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260921090000_qs14_catalog_margin_photography.sql",
+          "version": "20260921090000",
+          "name": "qs14_catalog_margin_photography",
+          "sha": "5665667639e00dfe06a351b3131ecb7b9fe864d3"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260921090500",
+      "name": "qs14_catalog_data",
+      "statement_count": 12,
+      "sql_chars": 41487,
+      "statements_sha256": "3f557a018b436cc8bf70af616da059c8b5b408f59f28ae2b6dd457756a5aae63",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260921090500_qs14_catalog_data.sql",
+          "version": "20260921090500",
+          "name": "qs14_catalog_data",
+          "sha": "5a34394de6e684be678b1eeb4378c41622e8d6ab"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260921120000",
+      "name": "qs14_checkout_guards_and_supplier_rules",
+      "statement_count": 7,
+      "sql_chars": 47557,
+      "statements_sha256": "cf197d524a90181ef21903e7809d203b50227b1bac5bcb03ff1d6eda108d6da0",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260921120000_qs14_checkout_guards_and_supplier_rules.sql",
+          "version": "20260921120000",
+          "name": "qs14_checkout_guards_and_supplier_rules",
+          "sha": "acbe563eab2b2e6a0d305b68257ddc6ae42998bc"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260921123000",
+      "name": "qs14_1_fixed_retail_internal_vat",
+      "statement_count": 3,
+      "sql_chars": 4210,
+      "statements_sha256": "beeb9532a8f766733fa4506002037038b1a061dbba618ceed3091b6b6b1f3fc2",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260921123000_qs14_1_fixed_retail_internal_vat.sql",
+          "version": "20260921123000",
+          "name": "qs14_1_fixed_retail_internal_vat",
+          "sha": "b1446d4fbd9cc01f73a8dcf92ce830f1d56882a0"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260921133000",
+      "name": "qs14_1_1_server_authority",
+      "statement_count": 10,
+      "sql_chars": 7864,
+      "statements_sha256": "ebec8e1c0a56d3f57c0993ffbbfde3fed5592b69bc43438d0f725b68522ab473",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260921133000_qs14_1_1_server_authority.sql",
+          "version": "20260921133000",
+          "name": "qs14_1_1_server_authority",
+          "sha": "4e2d3fc8dfcfd77f5f3e7d987def82f247cf1669"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260921180945",
+      "name": "opps_user_write_boundary",
+      "statement_count": 1,
+      "sql_chars": 3166,
+      "statements_sha256": "c809a3529c120e03697c09a251df823c58d5a58fe20076a4c559dccf8456a836",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260921150000_opps_user_write_boundary.sql",
+          "version": "20260921150000",
+          "name": "opps_user_write_boundary",
+          "sha": "ce5cb07c9b3d501615260ebe3ca0850456de16b5"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260921150000_opps_user_write_boundary.sql",
+          "version": "20260921150000",
+          "name": "opps_user_write_boundary",
+          "sha": "ce5cb07c9b3d501615260ebe3ca0850456de16b5"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260921150000_opps_user_write_boundary.sql",
+          "version": "20260921150000",
+          "name": "opps_user_write_boundary",
+          "sha": "ce5cb07c9b3d501615260ebe3ca0850456de16b5"
+        }
+      ]
+    },
+    {
+      "version": "20260921195219",
+      "name": "opps_team_directory_phase2",
+      "statement_count": 1,
+      "sql_chars": 9511,
+      "statements_sha256": "e46070a00cadc09903210abb55b8bfee1196048bb44826b3742242bb3d2200fb",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260921210000_opps_team_directory_phase2.sql",
+          "version": "20260921210000",
+          "name": "opps_team_directory_phase2",
+          "sha": "1c16d4dc1c2a531641397df06c7b1be9cbbdd8a3"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260921210000_opps_team_directory_phase2.sql",
+          "version": "20260921210000",
+          "name": "opps_team_directory_phase2",
+          "sha": "1c16d4dc1c2a531641397df06c7b1be9cbbdd8a3"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260921210000_opps_team_directory_phase2.sql",
+          "version": "20260921210000",
+          "name": "opps_team_directory_phase2",
+          "sha": "1c16d4dc1c2a531641397df06c7b1be9cbbdd8a3"
+        }
+      ]
+    },
+    {
+      "version": "20260921195825",
+      "name": "opps_team_directory_phase2_acl_hardening_staging",
+      "statement_count": 1,
+      "sql_chars": 193,
+      "statements_sha256": "38196a178babac363df654a9d0fe89aaa0e36eea6c5770823078374b55b1867f",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260922043058",
+      "name": "opps_team_identity_phase2b",
+      "statement_count": 1,
+      "sql_chars": 3227,
+      "statements_sha256": "99205542d56edc2085a6482f9008ffb188b20bea00354e439418725ad7ebfe59",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260921223000_opps_team_identity_phase2b.sql",
+          "version": "20260921223000",
+          "name": "opps_team_identity_phase2b",
+          "sha": "c854f87c1ecf34faa773dc77794e845c99f7f982"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260921223000_opps_team_identity_phase2b.sql",
+          "version": "20260921223000",
+          "name": "opps_team_identity_phase2b",
+          "sha": "c854f87c1ecf34faa773dc77794e845c99f7f982"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260921223000_opps_team_identity_phase2b.sql",
+          "version": "20260921223000",
+          "name": "opps_team_identity_phase2b",
+          "sha": "c854f87c1ecf34faa773dc77794e845c99f7f982"
+        }
+      ]
+    },
+    {
+      "version": "20260922043111",
+      "name": "opps_self_profile_update_rpc",
+      "statement_count": 1,
+      "sql_chars": 2463,
+      "statements_sha256": "f156e9be3a7dbf813f14a70149e08d6b6aaa9ead1c39e6d95f952bb1c4e2f5bf",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260921224500_opps_self_profile_update_rpc.sql",
+          "version": "20260921224500",
+          "name": "opps_self_profile_update_rpc",
+          "sha": "a5990404872eec5b621700bc9dbd001aae48dfae"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260921224500_opps_self_profile_update_rpc.sql",
+          "version": "20260921224500",
+          "name": "opps_self_profile_update_rpc",
+          "sha": "a5990404872eec5b621700bc9dbd001aae48dfae"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260921224500_opps_self_profile_update_rpc.sql",
+          "version": "20260921224500",
+          "name": "opps_self_profile_update_rpc",
+          "sha": "a5990404872eec5b621700bc9dbd001aae48dfae"
+        }
+      ]
+    },
+    {
+      "version": "20260922070034",
+      "name": "opps_employee_hub_phase2c_identity",
+      "statement_count": 1,
+      "sql_chars": 3149,
+      "statements_sha256": "68b048b818b51ea4880413a0a0c6e2b200aac3b43df0c9213e510b64df68c1b9",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260922100000_opps_employee_hub_phase2c_identity.sql",
+          "version": "20260922100000",
+          "name": "opps_employee_hub_phase2c_identity",
+          "sha": "2691ca54ed76e58aa732b31f5769dead8c62638c"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260922100000_opps_employee_hub_phase2c_identity.sql",
+          "version": "20260922100000",
+          "name": "opps_employee_hub_phase2c_identity",
+          "sha": "2691ca54ed76e58aa732b31f5769dead8c62638c"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260922100000_opps_employee_hub_phase2c_identity.sql",
+          "version": "20260922100000",
+          "name": "opps_employee_hub_phase2c_identity",
+          "sha": "2691ca54ed76e58aa732b31f5769dead8c62638c"
+        }
+      ]
+    },
+    {
+      "version": "20260922070102",
+      "name": "opps_employee_hub_phase2c_rls",
+      "statement_count": 1,
+      "sql_chars": 5462,
+      "statements_sha256": "5a0faf8a397ca14ce3e4560c21c555970d84a35917ebb6d72a5fbba9eff722c3",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260922100500_opps_employee_hub_phase2c_rls.sql",
+          "version": "20260922100500",
+          "name": "opps_employee_hub_phase2c_rls",
+          "sha": "a6cac04bfbe0bf8cba2422bdab355ef6c6bdbd09"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260922100500_opps_employee_hub_phase2c_rls.sql",
+          "version": "20260922100500",
+          "name": "opps_employee_hub_phase2c_rls",
+          "sha": "a6cac04bfbe0bf8cba2422bdab355ef6c6bdbd09"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260922100500_opps_employee_hub_phase2c_rls.sql",
+          "version": "20260922100500",
+          "name": "opps_employee_hub_phase2c_rls",
+          "sha": "a6cac04bfbe0bf8cba2422bdab355ef6c6bdbd09"
+        }
+      ]
+    },
+    {
+      "version": "20260922072533",
+      "name": "opps_employee_hub_phase2c_user_roles_uniqueness_fix_staging",
+      "statement_count": 1,
+      "sql_chars": 511,
+      "statements_sha256": "72fcf22d3c18c8966792bd0d4e1d1913d6dc3d4affce44c25487890aeb133a77",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260922094238",
+      "name": "qs16_product_hub_content",
+      "statement_count": 1,
+      "sql_chars": 3084,
+      "statements_sha256": "c9106dc66052aa96d76f746330c9b4429b72e17122667e19e54466287585a41a",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260922100000_qs16_product_hub_content.sql",
+          "version": "20260922100000",
+          "name": "qs16_product_hub_content",
+          "sha": "66e51bb330586be0712b5506c70904a65e14570e"
+        }
+      ]
+    },
+    {
+      "version": "20260922131704",
+      "name": "qs17a_product_hub_content",
+      "statement_count": 1,
+      "sql_chars": 7184,
+      "statements_sha256": "61a25b4147204e2778c07f49b3159cf3f139cda1625cb5e0854747445b612e3f",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260923100000_qs17a_product_hub_content.sql",
+          "version": "20260923100000",
+          "name": "qs17a_product_hub_content",
+          "sha": "e7d19d0911134126cb472f0e9342c44aa804759b"
+        }
+      ]
+    },
+    {
+      "version": "20260922131714",
+      "name": "qs17b_flags_gazebos_hub_and_presets",
+      "statement_count": 1,
+      "sql_chars": 14434,
+      "statements_sha256": "0ecd6d822c355ac46d8245aac97f86d59faa370783c14bfd7f3db4d5b9a6981e",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260923100500_qs17b_flags_gazebos_hub_and_presets.sql",
+          "version": "20260923100500",
+          "name": "qs17b_flags_gazebos_hub_and_presets",
+          "sha": "ff179bbc96f2af126a260079390056e5f8986300"
+        }
+      ]
+    },
+    {
+      "version": "20260924232724",
+      "name": "cafe_access_01_tenant_capability_operations",
+      "statement_count": 1,
+      "sql_chars": 4011,
+      "statements_sha256": "f8239192f4613a0dc5729c75f245dfdff6c88e8ab684e4b91e9e920ce19132d6",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260924232724_cafe_access_01_tenant_capability_operations.sql",
+          "version": "20260924232724",
+          "name": "cafe_access_01_tenant_capability_operations",
+          "sha": "b9b86c72aac6c3a19cd5f99420723293601eb5e0"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260924232724_cafe_access_01_tenant_capability_operations.sql",
+          "version": "20260924232724",
+          "name": "cafe_access_01_tenant_capability_operations",
+          "sha": "b9b86c72aac6c3a19cd5f99420723293601eb5e0"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260924232724_cafe_access_01_tenant_capability_operations.sql",
+          "version": "20260924232724",
+          "name": "cafe_access_01_tenant_capability_operations",
+          "sha": "b9b86c72aac6c3a19cd5f99420723293601eb5e0"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926100000",
+      "name": "cafe_guest_01a_counter_channel_foundation",
+      "statement_count": 1,
+      "sql_chars": 2850,
+      "statements_sha256": "dee750442f386fc0cff789a464e97f1ceae1cd27ff2300d8e755aa6d901e3481",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926100000_cafe_guest_01a_counter_channel_foundation.sql",
+          "version": "20260926100000",
+          "name": "cafe_guest_01a_counter_channel_foundation",
+          "sha": "4f25908e5581569abfea35609163fe0daf37e870"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926110000",
+      "name": "cafe_guest_01c_channel_availability_guard",
+      "statement_count": 1,
+      "sql_chars": 9177,
+      "statements_sha256": "1502c3794a83e2c806be846f9a6e572b90be6eb1c74362a3a4b9b156715306cc",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926110000_cafe_guest_01c_channel_availability_guard.sql",
+          "version": "20260926110000",
+          "name": "cafe_guest_01c_channel_availability_guard",
+          "sha": "b827eec5dd4cc068f54895214454b23656700337"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926120000",
+      "name": "cafe_guest_01d_public_catalogue_storefront_filter",
+      "statement_count": 1,
+      "sql_chars": 7150,
+      "statements_sha256": "8f103f97adcb7443b5af3c0303b9f27dc16d3f418cfde804002da063d23d2528",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926120000_cafe_guest_01d_public_catalogue_storefront_filter.sql",
+          "version": "20260926120000",
+          "name": "cafe_guest_01d_public_catalogue_storefront_filter",
+          "sha": "978fe7462c6a676c48426dddb14a04acbfd9acaa"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926130000",
+      "name": "cafe_guest_01f_per_unit_pricing",
+      "statement_count": 1,
+      "sql_chars": 24887,
+      "statements_sha256": "153fa80bec7e0f3602554bff85ca73943faf437260bb00f1d49e4b393a6dadf6",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926130000_cafe_guest_01f_per_unit_pricing.sql",
+          "version": "20260926130000",
+          "name": "cafe_guest_01f_per_unit_pricing",
+          "sha": "8dd68800f3bb1995c540c6e7240332df03932dcc"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926140000",
+      "name": "cafe_guest_01g_admin_per_unit_support",
+      "statement_count": 1,
+      "sql_chars": 7918,
+      "statements_sha256": "f523b4b60b8a579145721c0ab203858482c45461d8784d3c98d75b2109402277",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926140000_cafe_guest_01g_admin_per_unit_support.sql",
+          "version": "20260926140000",
+          "name": "cafe_guest_01g_admin_per_unit_support",
+          "sha": "80e1a1e9bca52a53872b2165b56dda46ab0a820f"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926150000",
+      "name": "cafe_guest_01h_scan_product",
+      "statement_count": 1,
+      "sql_chars": 4419,
+      "statements_sha256": "b17422bb8ed3cd0b42e2e8a578b0e6e26b0e8e2f5de6c458abaee2e0ab20ffb6",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926150000_cafe_guest_01h_scan_product.sql",
+          "version": "20260926150000",
+          "name": "cafe_guest_01h_scan_product",
+          "sha": "ff475367e8ae5001bce179ee3341618c854a02ae"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926160000",
+      "name": "cafe_guest_01i_lamination_product",
+      "statement_count": 1,
+      "sql_chars": 4765,
+      "statements_sha256": "f70c25b9762b40b4048b37d3aa88fd6a6f1fec06381a6aaffdc4da14e17da23f",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926160000_cafe_guest_01i_lamination_product.sql",
+          "version": "20260926160000",
+          "name": "cafe_guest_01i_lamination_product",
+          "sha": "7097b28a08f4a47034edfbaca38e27e8a792a07e"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926170000",
+      "name": "cafe_guest_01j_lamination_a4_a3",
+      "statement_count": 1,
+      "sql_chars": 8114,
+      "statements_sha256": "67779966fd4653bef9f9a5e0642b0045f2fdd29a1d3b5ac56fa096f8250ab9d4",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926170000_cafe_guest_01j_lamination_a4_a3.sql",
+          "version": "20260926170000",
+          "name": "cafe_guest_01j_lamination_a4_a3",
+          "sha": "661f44c92cf95d737bba0e1353249e1df9475136"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926180000",
+      "name": "cafe_guest_01k_scan_final",
+      "statement_count": 1,
+      "sql_chars": 4417,
+      "statements_sha256": "6f857026a720a0ce85f30886029e5bd425310537f00f44f5e9c17798c0551e1d",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926180000_cafe_guest_01k_scan_final.sql",
+          "version": "20260926180000",
+          "name": "cafe_guest_01k_scan_final",
+          "sha": "57d66ebe09003c1ef8861bd43b5b5981f39b2639"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926190000",
+      "name": "cafe_access_02_counter_operate_capability",
+      "statement_count": 1,
+      "sql_chars": 4641,
+      "statements_sha256": "181858931a34c2a472ef0c026effb04e61bf5d3c00f14f4d7fe42926b3daed44",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260926190000_cafe_access_02_counter_operate_capability.sql",
+          "version": "20260926190000",
+          "name": "cafe_access_02_counter_operate_capability",
+          "sha": "ad4dd548698737d6f6b9ec11961c65f74dbf0b83"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260926190000_cafe_access_02_counter_operate_capability.sql",
+          "version": "20260926190000",
+          "name": "cafe_access_02_counter_operate_capability",
+          "sha": "ad4dd548698737d6f6b9ec11961c65f74dbf0b83"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260926190000_cafe_access_02_counter_operate_capability.sql",
+          "version": "20260926190000",
+          "name": "cafe_access_02_counter_operate_capability",
+          "sha": "ad4dd548698737d6f6b9ec11961c65f74dbf0b83"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926200000",
+      "name": "cafe_access_03_counter_operate_members",
+      "statement_count": 1,
+      "sql_chars": 3859,
+      "statements_sha256": "539411bae99e2f589c8537960e2f445bdea68c7a16a318d2b86001629b46bdc5",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260926200000_cafe_access_03_counter_operate_members.sql",
+          "version": "20260926200000",
+          "name": "cafe_access_03_counter_operate_members",
+          "sha": "3f4a8443beb2c366099448bcf65e0c42b76329ee"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260926200000_cafe_access_03_counter_operate_members.sql",
+          "version": "20260926200000",
+          "name": "cafe_access_03_counter_operate_members",
+          "sha": "3f4a8443beb2c366099448bcf65e0c42b76329ee"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260926200000_cafe_access_03_counter_operate_members.sql",
+          "version": "20260926200000",
+          "name": "cafe_access_03_counter_operate_members",
+          "sha": "3f4a8443beb2c366099448bcf65e0c42b76329ee"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926205000",
+      "name": "cafe_access_04_counter_staff_role",
+      "statement_count": 1,
+      "sql_chars": 3860,
+      "statements_sha256": "421005b328ae886a47be5175e1cea0bbd4bd42df91b378a2e5e46af824ae0948",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "main",
+          "path": "supabase/migrations/20260926205000_cafe_access_04_counter_staff_role.sql",
+          "version": "20260926205000",
+          "name": "cafe_access_04_counter_staff_role",
+          "sha": "65b9273e8805785cd4dfb9829502ee7998423086"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20260926205000_cafe_access_04_counter_staff_role.sql",
+          "version": "20260926205000",
+          "name": "cafe_access_04_counter_staff_role",
+          "sha": "65b9273e8805785cd4dfb9829502ee7998423086"
+        },
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/brands-21-merchant-management",
+          "path": "supabase/migrations/20260926205000_cafe_access_04_counter_staff_role.sql",
+          "version": "20260926205000",
+          "name": "cafe_access_04_counter_staff_role",
+          "sha": "65b9273e8805785cd4dfb9829502ee7998423086"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926210000",
+      "name": "cafe_guest_01l_counter_catalogue_rpc",
+      "statement_count": 1,
+      "sql_chars": 7212,
+      "statements_sha256": "1f56da81ac0d8933757c878cf66fda8be8e09cfad9059b0a8f2a5b90e0df2765",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926210000_cafe_guest_01l_counter_catalogue_rpc.sql",
+          "version": "20260926210000",
+          "name": "cafe_guest_01l_counter_catalogue_rpc",
+          "sha": "4122d34d1ffe587c924f84b0ee6ae4455d6ecbed"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926220000",
+      "name": "cafe_guest_01m_counter_create_order_rpc",
+      "statement_count": 1,
+      "sql_chars": 18775,
+      "statements_sha256": "7c743f0a1a1fce89b98b47b28e12217e31660b0719e84f5df4e9b561e0d75eb3",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926220000_cafe_guest_01m_counter_create_order_rpc.sql",
+          "version": "20260926220000",
+          "name": "cafe_guest_01m_counter_create_order_rpc",
+          "sha": "caf37f0ba81fb4ba19693253bb46553904de1733"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926230000",
+      "name": "cafe_guest_01p_counter_orders_today_rpc",
+      "statement_count": 1,
+      "sql_chars": 7609,
+      "statements_sha256": "c79f2c2ee4803d8c3579085290dca37b7ccb4eecd8100f0a823036d5178391f9",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926230000_cafe_guest_01p_counter_orders_today_rpc.sql",
+          "version": "20260926230000",
+          "name": "cafe_guest_01p_counter_orders_today_rpc",
+          "sha": "0d2924b64555ca4fe64c90278accf3bdac46eb3c"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926240000",
+      "name": "cafe_guest_01q_counter_order_detail_and_payment",
+      "statement_count": 1,
+      "sql_chars": 18930,
+      "statements_sha256": "5ea58025f4511b62dd07dcec4a0983c1a77f79d944bd997a01ff93acff11b4cd",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926240000_cafe_guest_01q_counter_order_detail_and_payment.sql",
+          "version": "20260926240000",
+          "name": "cafe_guest_01q_counter_order_detail_and_payment",
+          "sha": "1cbc8f7f344727081fe1d4b20993890ee2e1ebe9"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926250000",
+      "name": "cafe_guest_01s_counter_cashup_today_rpc",
+      "statement_count": 1,
+      "sql_chars": 10237,
+      "statements_sha256": "c26d7ccfb2b98bac0c52305ca61d1879002121b75bd792379bec08d6fa03f747",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926250000_cafe_guest_01s_counter_cashup_today_rpc.sql",
+          "version": "20260926250000",
+          "name": "cafe_guest_01s_counter_cashup_today_rpc",
+          "sha": "cd8800214767a1aeeb87f0e01c5af711f0b3ab1d"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926260000",
+      "name": "cafe_guest_01t_unpaid_counter_orders_rpc",
+      "statement_count": 1,
+      "sql_chars": 7781,
+      "statements_sha256": "2b1986eab3844dd1edb98e91cda42aa6947bb3fa1170838d05782468e8dcfe8c",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926260000_cafe_guest_01t_unpaid_counter_orders_rpc.sql",
+          "version": "20260926260000",
+          "name": "cafe_guest_01t_unpaid_counter_orders_rpc",
+          "sha": "a85f21148fbe85f36a3fe8b6320297da11c2bf33"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926270000",
+      "name": "cafe_guest_01u_dated_counter_cashup",
+      "statement_count": 1,
+      "sql_chars": 14027,
+      "statements_sha256": "dc930e9a0fc1d69cd077b642d7b5b7fb283b6fc71019e15354efa8399e733614",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926270000_cafe_guest_01u_dated_counter_cashup.sql",
+          "version": "20260926270000",
+          "name": "cafe_guest_01u_dated_counter_cashup",
+          "sha": "254c11737bc8dd2ac696abb07b66fb5ab83cf945"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926280000",
+      "name": "cafe_guest_01v_cancel_unpaid_counter_order",
+      "statement_count": 1,
+      "sql_chars": 17912,
+      "statements_sha256": "6fb03a8f5e5207375632bf27996eca700d074eed227bb28f26d027127b98fe54",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926280000_cafe_guest_01v_cancel_unpaid_counter_order.sql",
+          "version": "20260926280000",
+          "name": "cafe_guest_01v_cancel_unpaid_counter_order",
+          "sha": "cdbc3f12dac372c6cc45d9951587b4aabad4f17c"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260926290000",
+      "name": "cafe_guest_01w_cancelled_counter_orders_rpc",
+      "statement_count": 1,
+      "sql_chars": 6525,
+      "statements_sha256": "a966ce39ac54dda6859b613f6c3c466d09b67f26edb88b7012d1d7dac1b90cbe",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260926290000_cafe_guest_01w_cancelled_counter_orders_rpc.sql",
+          "version": "20260926290000",
+          "name": "cafe_guest_01w_cancelled_counter_orders_rpc",
+          "sha": "1f1b55d72dda88e75842b6fe49896e94a9b147a1"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260927100000",
+      "name": "cafe_guest_01x_counter_opps_handoff_guest_contact",
+      "statement_count": 1,
+      "sql_chars": 13662,
+      "statements_sha256": "504c86b03d39830d07383636069ba60a25800c28ca31710e459d72d073c29565",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260927100000_cafe_guest_01x_counter_opps_handoff_guest_contact.sql",
+          "version": "20260927100000",
+          "name": "cafe_guest_01x_counter_opps_handoff_guest_contact",
+          "sha": "f88427218f2b43f24d723be111611422e5bf983c"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260927110000",
+      "name": "cafe_guest_01y_opps_payment_ledger_sync",
+      "statement_count": 1,
+      "sql_chars": 22983,
+      "statements_sha256": "df5e897e6bc601e29559649ceead2cd55ff1646c9d90b32c3e61de558f7fdc9d",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260927110000_cafe_guest_01y_opps_payment_ledger_sync.sql",
+          "version": "20260927110000",
+          "name": "cafe_guest_01y_opps_payment_ledger_sync",
+          "sha": "3ab5c888a678bc0b1e02532a3e4a3749019ec135"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260927120000",
+      "name": "qs_administration_capability_authorization",
+      "statement_count": 1,
+      "sql_chars": 42495,
+      "statements_sha256": "16de9a1da4dff21b1c361c56d0df1e2bd1f65d8c446e8fcad9d3a7eb60851552",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260927120000_qs_administration_capability_authorization.sql",
+          "version": "20260927120000",
+          "name": "qs_administration_capability_authorization",
+          "sha": "4bb83a43099ac0a5ad91c6a5a0f677e18b7be306"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20260928170000",
+      "name": "qs_payment_eligibility_v1",
+      "statement_count": 23,
+      "sql_chars": 35639,
+      "statements_sha256": "b477ae01b9d679bc3f5322819f89b0dc454e1330bd14a3272c79b1de3784dd18",
+      "status": "version_match_sql_unverified",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20260928170000_qs_payment_eligibility_v1.sql",
+          "version": "20260928170000",
+          "name": "qs_payment_eligibility_v1",
+          "sha": "b0ceac6a3cbef2d7c1546a47687c799b6ba9eba9"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261006115717",
+      "name": "fix_workspace_order_service_role_claims",
+      "statement_count": 1,
+      "sql_chars": 5351,
+      "statements_sha256": "0dd1ba5dbf9687647ee7e3ba2ca3d117399b7f0a3c4747c5eb6c7dbc44d12d34",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261006182659",
+      "name": "supplier_catalogue_signage",
+      "statement_count": 1,
+      "sql_chars": 66992,
+      "statements_sha256": "beb1d3b26fe7ec4a914cd286fb4cc31035c36120050c27c636a95ac998bd61b2",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261006200956",
+      "name": "local_contravision_correx_rates",
+      "statement_count": 1,
+      "sql_chars": 14937,
+      "statements_sha256": "8acb648a007067fb980312f0ef4787dd743c5545cc4e20fa521a1c3104e2d33c",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261006203249",
+      "name": "refine_signage_catalogue_application_addons",
+      "statement_count": 1,
+      "sql_chars": 12524,
+      "statements_sha256": "689c325e14395fe53ffab919ccc3fb55f85fdaeed7485a692bf240a424ac1371",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261006204640",
+      "name": "supplier_admin_controls_and_photos",
+      "statement_count": 1,
+      "sql_chars": 8691,
+      "statements_sha256": "817af1cf3fb676cd41fbed9119e6699d3d34413ea8f9c475bcc41e6d56968e49",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261007123426",
+      "name": "print_prep_handoff_v01",
+      "statement_count": 1,
+      "sql_chars": 5950,
+      "statements_sha256": "07125619a54ad4d0438c7db837afc8b01ba4f4016f43369b640a276093163628",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261007143354",
+      "name": "production_readiness_safe_numeric_casts",
+      "statement_count": 1,
+      "sql_chars": 10435,
+      "statements_sha256": "cfd04c323d22772e7bd0682482258e38101f49904284beb75931f0f83a17b3a2",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261007170000",
+      "name": "production_workflow_resolution",
+      "statement_count": 1,
+      "sql_chars": 16836,
+      "statements_sha256": "2d26678b169f8782b0e939bea987b3dccd2ea7b2eebd0011aab0f00497b5028a",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261007171000",
+      "name": "production_approval_permission_alignment",
+      "statement_count": 1,
+      "sql_chars": 2222,
+      "statements_sha256": "f6e2365ac95ea2d202acc4b3b3699097477fc71188dfee26ac9b9adc1d639f98",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261008083114",
+      "name": "cafe_staff_push",
+      "statement_count": 1,
+      "sql_chars": 10419,
+      "statements_sha256": "fd3d792163cdd31ff81cfb6061af4f732f6200d288e0efaf9a20d4860750fff6",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261008082604_cafe_staff_push.sql",
+          "version": "20261008082604",
+          "name": "cafe_staff_push",
+          "sha": "d8740c850e08bd841f82638730ed8a91da20c699"
+        }
+      ]
+    },
+    {
+      "version": "20261011041051",
+      "name": "cafe_order_operator_workspace",
+      "statement_count": 1,
+      "sql_chars": 5386,
+      "statements_sha256": "d0ea2d1b97451200a9572b3c1363bb347610d88ba50646f72e1279c0d8157301",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261010180324_cafe_order_operator_workspace.sql",
+          "version": "20261010180324",
+          "name": "cafe_order_operator_workspace",
+          "sha": "0a1641d910b2182c7297aec05c2217b4dc0d7368"
+        }
+      ]
+    },
+    {
+      "version": "20261011112812",
+      "name": "cafe_quick_job_fulfilment",
+      "statement_count": 1,
+      "sql_chars": 4393,
+      "statements_sha256": "506c0b9d1c9929e5b7909849d2b726f33fc8b5e2ff2aca5ab40de4e506b6a3c6",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261012154233",
+      "name": "cafe_payment_reconciliation_state",
+      "statement_count": 1,
+      "sql_chars": 4189,
+      "statements_sha256": "9733bc40e530665616ee4c12be0ebea6c09e596471f2b53ac24e66179e2a5665",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261012154123_cafe_payment_reconciliation_state.sql",
+          "version": "20261012154123",
+          "name": "cafe_payment_reconciliation_state",
+          "sha": "18871c5717dc6257724e453e5585a8d552dced66"
+        }
+      ]
+    },
+    {
+      "version": "20261012174453",
+      "name": "cafe_manual_receipts",
+      "statement_count": 1,
+      "sql_chars": 10033,
+      "statements_sha256": "eeacba055c02be59f97d9878943ee2a1d85a34784819d5c2ac6569ea8e57808b",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261012174302_cafe_manual_receipts.sql",
+          "version": "20261012174302",
+          "name": "cafe_manual_receipts",
+          "sha": "194f114542fe7638e1602c0a9e2859888d81c447"
+        }
+      ]
+    },
+    {
+      "version": "20261014211342",
+      "name": "cafe_opps_shared_payment_entry",
+      "statement_count": 1,
+      "sql_chars": 9384,
+      "statements_sha256": "1cc332fa33412cc4019b4680a3e7f85a1eee306af10261b39fcb815285cc904f",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261014210940_cafe_opps_shared_payment_entry.sql",
+          "version": "20261014210940",
+          "name": "cafe_opps_shared_payment_entry",
+          "sha": "563fda89e34a0c416e8d8d0137f5898f570a1b80"
+        }
+      ]
+    },
+    {
+      "version": "20261014211513",
+      "name": "cafe_payment_permission_alignment",
+      "statement_count": 1,
+      "sql_chars": 5745,
+      "statements_sha256": "3c45ee9c609beb1f2733b05c5752b79d2aa036869226d1f33cfb45430302900e",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261014211427_cafe_payment_permission_alignment.sql",
+          "version": "20261014211427",
+          "name": "cafe_payment_permission_alignment",
+          "sha": "84a5e58cf135aeba5beb51075be46afba6282535"
+        }
+      ]
+    },
+    {
+      "version": "20261016060644",
+      "name": "cafe_invoice_shared_receipts",
+      "statement_count": 1,
+      "sql_chars": 30744,
+      "statements_sha256": "8ca65937d273f7dd80d980f297812934274313337b0297daed5a5b2adeacfffc",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261016060306_cafe_invoice_shared_receipts.sql",
+          "version": "20261016060306",
+          "name": "cafe_invoice_shared_receipts",
+          "sha": "b53c69bd93f31974c6d339663225e5553ef3d44f"
+        }
+      ]
+    },
+    {
+      "version": "20261016061354",
+      "name": "cafe_invoice_receipt_context_guards",
+      "statement_count": 1,
+      "sql_chars": 5784,
+      "statements_sha256": "c84b146b20fee97207730ca26ab0b09862610ca2f760ad142ca1a7efdce6ed13",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261016061254_cafe_invoice_receipt_context_guards.sql",
+          "version": "20261016061254",
+          "name": "cafe_invoice_receipt_context_guards",
+          "sha": "ec89c663bba7a857eb61eebbad6b3128b80e5432"
+        }
+      ]
+    },
+    {
+      "version": "20261016061601",
+      "name": "cafe_invoice_legacy_identity_guard",
+      "statement_count": 1,
+      "sql_chars": 3085,
+      "statements_sha256": "b7851a5b120d8dd6122a5b2dbce37947e4718c084df6d40f68b52081b0d75349",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261016061504_cafe_invoice_legacy_identity_guard.sql",
+          "version": "20261016061504",
+          "name": "cafe_invoice_legacy_identity_guard",
+          "sha": "5c4678d6e36b9206c7ce89dde6603aca07698a4e"
+        }
+      ]
+    },
+    {
+      "version": "20261018100642",
+      "name": "cafe_gateway_counter_shared_receipts",
+      "statement_count": 1,
+      "sql_chars": 26527,
+      "statements_sha256": "1b88925fb03df37d63ebc12fedceaad8a3a04e6488bcdf105220ded7aa5e28d1",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261018100512_cafe_gateway_counter_shared_receipts.sql",
+          "version": "20261018100512",
+          "name": "cafe_gateway_counter_shared_receipts",
+          "sha": "15b7d7af54da50e1613321e8dd33e13c11eec9ac"
+        }
+      ]
+    },
+    {
+      "version": "20261018104529",
+      "name": "cafe_gateway_receipt_review_visibility",
+      "statement_count": 1,
+      "sql_chars": 8207,
+      "statements_sha256": "3181d4842076f504904624e9bc3fca5dc8d103e1e618120b37d0bc13cdb0cba2",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261018104437_cafe_gateway_receipt_review_visibility.sql",
+          "version": "20261018104437",
+          "name": "cafe_gateway_receipt_review_visibility",
+          "sha": "5ef00f7c970182ae0fe4f2e275735db4c93b7cb8"
+        }
+      ]
+    },
+    {
+      "version": "20261020072846",
+      "name": "allow_verified_order_tag_cache_refresh",
+      "statement_count": 1,
+      "sql_chars": 8635,
+      "statements_sha256": "cfc92ea500b2c6c02d083b77ecfd899f66f9acd4870fe15eaa2d4e412420ebbd",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261020072909",
+      "name": "allow_noop_verified_order_tag_cache_refresh",
+      "statement_count": 1,
+      "sql_chars": 8575,
+      "statements_sha256": "520a06cfb17c256b2fa6e5a629a957b9588c43dcb91e174ee4711e115f16756f",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261020083549",
+      "name": "cafe_customer_accounts",
+      "statement_count": 1,
+      "sql_chars": 22555,
+      "statements_sha256": "f3b0332517029d13ac8839d58dd65e055cddf3caf5afa411dded7058970bc324",
+      "status": "byte_match_joined_ledger",
+      "candidates": [
+        {
+          "repo": "quick-solution-cafe",
+          "ref": "main",
+          "path": "supabase/migrations/20261020083549_cafe_customer_accounts.sql",
+          "version": "20261020083549",
+          "name": "cafe_customer_accounts",
+          "sha": "f318aa1586cd483a110704f5bc9381e181987a1c"
+        }
+      ],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261020161102",
+      "name": "atomic_draft_client_product_line",
+      "statement_count": 1,
+      "sql_chars": 3674,
+      "statements_sha256": "691dc6bdbfdced472fe5cfff20dfd86c807e8563e0fbcb26b36715fa77514329",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261020161149",
+      "name": "verify_additive_tag_cache_patch",
+      "statement_count": 1,
+      "sql_chars": 1814,
+      "statements_sha256": "1ee36331c5e483e0bd539b61c7ea09e6a4a0587643b1b7adbc2a20570161d678",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261020172332",
+      "name": "quick_solution_our_work_portfolio_phase1",
+      "statement_count": 1,
+      "sql_chars": 7754,
+      "statements_sha256": "45cd869de170762c793a51dd7fb7ddc2a59c40940925e07c6809f880366cd1bd",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261020172606",
+      "name": "quick_solution_portfolio_storage_bucket",
+      "statement_count": 1,
+      "sql_chars": 511,
+      "statements_sha256": "bfd3c3ab4d83517937b047e474c2f455493827de872d17234e3873d9575705bc",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261020172613",
+      "name": "quick_solution_portfolio_storage_private",
+      "statement_count": 1,
+      "sql_chars": 71,
+      "statements_sha256": "bdbd4a6fe6c807896b5db418a986e88e35899da83da0f0dcc32337b82c0f97ac",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261020172816",
+      "name": "quick_solution_portfolio_public_media_paths",
+      "statement_count": 1,
+      "sql_chars": 1007,
+      "statements_sha256": "cb7f46f8b39126b0856f2e994b4e97eb077ad7176e45bb5c13b49efdfd194718",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261020191732",
+      "name": "quick_solution_portfolio_public_tenant_lookup_fix",
+      "statement_count": 1,
+      "sql_chars": 1433,
+      "statements_sha256": "5b37c16e26029f7e422d973d4c0fc832ee5c4d8db83fc850b3f1995fe40e86b8",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261026120337",
+      "name": "cafe_opps_work_queue_readonly",
+      "statement_count": 1,
+      "sql_chars": 2199,
+      "statements_sha256": "29b9dc3eda5737a41619f9dd5e1f04cb6c39ef1fe648070ae807ed631deff8b7",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261027073949",
+      "name": "cafe_opps_handoff_tickets",
+      "statement_count": 1,
+      "sql_chars": 4788,
+      "statements_sha256": "01b6b3e10f965d14981ec876d55279c0391b29f340f68ced7ed07c41d8cff743",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261027074031",
+      "name": "cafe_opps_queue_handoff_status",
+      "statement_count": 1,
+      "sql_chars": 2652,
+      "statements_sha256": "4aba5aaecd8cd0972b389f1e164aeeb1a1742be55a2377cdd3f7669a64dea66b",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261027074320",
+      "name": "cafe_opps_counter_handoff_queue",
+      "statement_count": 1,
+      "sql_chars": 2477,
+      "statements_sha256": "c2744081845c2203fc4b42e8e09c666bf61c0cb1db2a52f7506e46f95217a054",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261027080222",
+      "name": "cafe_opps_handoff_existing_sales_guard",
+      "statement_count": 1,
+      "sql_chars": 5315,
+      "statements_sha256": "cf7d1a0538f40e5122b6bdba3b596e7219af2acffc228df4fbad3a39d57d5d66",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261027081250",
+      "name": "cafe_opps_prevent_overlapping_status",
+      "statement_count": 1,
+      "sql_chars": 1805,
+      "statements_sha256": "b6b943ed8c1821f931cb136d69cdabfdb3a82b07dab925e719f22e8534f86aa4",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261027081402",
+      "name": "cafe_opps_overlap_visibility",
+      "statement_count": 1,
+      "sql_chars": 1143,
+      "statements_sha256": "ea4363a977ff20ef773859ad8b1edaff736ff4287839cea075a1c7bb8b1b13e1",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261027081416",
+      "name": "cafe_opps_handoff_reconciliation",
+      "statement_count": 1,
+      "sql_chars": 565,
+      "statements_sha256": "fee47be3e156737411284c85e3697df0dc1ca2e24e93aa102a414b034c7a41f0",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261027081525",
+      "name": "cafe_opps_reconciliation_visibility",
+      "statement_count": 1,
+      "sql_chars": 1249,
+      "statements_sha256": "42e3d924642be2ba5bd58381f72a31634df582436d4bdaeffc4073011c450efb",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261027111732",
+      "name": "cafe_opps_handoff_details",
+      "statement_count": 1,
+      "sql_chars": 2775,
+      "statements_sha256": "66f3b83d0a091862cd6ca8c019f6cf55295e6814a2540c8ee550dc7816b9dcc3",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261109044622",
+      "name": "issue_106_cafe_work_queue",
+      "statement_count": 1,
+      "sql_chars": 6175,
+      "statements_sha256": "d1ecf76729fe83b8de6497c1ad9084aa246844cab1df2a0a2216c9e44d66099b",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261105140631_issue_106_cafe_work_queue.sql",
+          "version": "20261105140631",
+          "name": "issue_106_cafe_work_queue",
+          "sha": "6ee8c89882187beddfc42c2755d0a2fb7d564e8b"
+        }
+      ]
+    },
+    {
+      "version": "20261114211706",
+      "name": "opps106_payfast_intent_binding",
+      "statement_count": 1,
+      "sql_chars": 1736,
+      "statements_sha256": "6d3cdb6b1e7606ad46b03f0ff925997a3e70755b194eb2a8866cf4f36f3da5b9",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261114224000_opps106_payfast_intent_binding.sql",
+          "version": "20261114224000",
+          "name": "opps106_payfast_intent_binding",
+          "sha": "dbed4b673d1c0b9dd0e7262e43bbe6ac2fab132d"
+        }
+      ]
+    },
+    {
+      "version": "20261114212153",
+      "name": "opps106_payfast_intent_replay",
+      "statement_count": 1,
+      "sql_chars": 2421,
+      "statements_sha256": "132ebb8feba93579c0b252c514bd0aac228abf157af09c73b527c60eecce2bbc",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261114225000_opps106_payfast_intent_replay.sql",
+          "version": "20261114225000",
+          "name": "opps106_payfast_intent_replay",
+          "sha": "762ec43b0d06aba3382ff95d402f0840841e3ec2"
+        }
+      ]
+    },
+    {
+      "version": "20261115141452",
+      "name": "opps106_qr_private_payment_requests",
+      "statement_count": 1,
+      "sql_chars": 3767,
+      "statements_sha256": "4777271ff882c9c7ee47c9b6203b8647185bd8cfcfbdf5b78d381fce3acf6084",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261115143000_opps106_qr_private_payment_requests.sql",
+          "version": "20261115143000",
+          "name": "opps106_qr_private_payment_requests",
+          "sha": "1710b11e4b3e038e9fc7ebc50a170d9aa9bcf2f2"
+        }
+      ]
+    },
+    {
+      "version": "20261115141634",
+      "name": "opps106_qr_unmatched_capture_quarantine",
+      "statement_count": 1,
+      "sql_chars": 1067,
+      "statements_sha256": "23f0b2ca75f4e58a5b2aea4b4f089e892937c43289629f5f82bb3fdff1e42991",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261115144500_opps106_qr_unmatched_capture_quarantine.sql",
+          "version": "20261115144500",
+          "name": "opps106_qr_unmatched_capture_quarantine",
+          "sha": "8dc78994853c2874c4a3c033e2296a14106c7f01"
+        }
+      ]
+    },
+    {
+      "version": "20261115142358",
+      "name": "opps106_counter_qr_preflight",
+      "statement_count": 1,
+      "sql_chars": 4119,
+      "statements_sha256": "e2ec5a0f36894151ddcc8f6f09288306a8cb9f19cdf0a866d7b75a422976a4a6",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261115150500_opps106_counter_qr_preflight.sql",
+          "version": "20261115150500",
+          "name": "opps106_counter_qr_preflight",
+          "sha": "4f892671f912f64ed3492fd313fb9302e8a748f7"
+        }
+      ]
+    },
+    {
+      "version": "20261115142957",
+      "name": "opps106_counter_qr_issuance_disabled",
+      "statement_count": 1,
+      "sql_chars": 5251,
+      "statements_sha256": "551c795bfe5c37a5f2b0fc8558a6adff79c040972de969223775036d7bfa4604",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261115163500_opps106_counter_qr_issuance_disabled.sql",
+          "version": "20261115163500",
+          "name": "opps106_counter_qr_issuance_disabled",
+          "sha": "a39b338a18227c33a5c105106d19f954c49e8dc8"
+        }
+      ]
+    },
+    {
+      "version": "20261115143102",
+      "name": "opps106_scanned_qr_readonly_status",
+      "statement_count": 1,
+      "sql_chars": 2076,
+      "statements_sha256": "97138fb02e59a9d96939e0ecf75e96264331d1f842ed7de0b48ec3c329bd0e7b",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261115165200_opps106_scanned_qr_readonly_status.sql",
+          "version": "20261115165200",
+          "name": "opps106_scanned_qr_readonly_status",
+          "sha": "267823bce04a127ecceebcba6c87dfb65c4a38e0"
+        }
+      ]
+    },
+    {
+      "version": "20261115143827",
+      "name": "opps106_qr_scan_payfast_intent",
+      "statement_count": 1,
+      "sql_chars": 6009,
+      "statements_sha256": "b5dc32e3cc82555bd67261f12660f262ed447295820b3935d4658a3e0bef6587",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261115171500_opps106_qr_scan_payfast_intent.sql",
+          "version": "20261115171500",
+          "name": "opps106_qr_scan_payfast_intent",
+          "sha": "65501b7a55f4bb8c3e6589c98b66960e8c85b25c"
+        }
+      ]
+    },
+    {
+      "version": "20261115143950",
+      "name": "opps106_qr_verified_settlement",
+      "statement_count": 1,
+      "sql_chars": 5561,
+      "statements_sha256": "b875362e4b718605f917b6e8d77d4a4acf376d37c1a2f2e9732d238082d67b60",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261115173000_opps106_qr_verified_settlement.sql",
+          "version": "20261115173000",
+          "name": "opps106_qr_verified_settlement",
+          "sha": "9a6d2b4aa231f4def865874b36e94fc434c560e1"
+        }
+      ]
+    },
+    {
+      "version": "20261115144206",
+      "name": "opps106_qr_scanner_intent_reuse",
+      "statement_count": 1,
+      "sql_chars": 2371,
+      "statements_sha256": "14d268c65e2bbaae39e6246ced180ed9dc9a4b3dc9ff79b10d24b629f3b9b0d0",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261115174500_opps106_qr_scanner_intent_reuse.sql",
+          "version": "20261115174500",
+          "name": "opps106_qr_scanner_intent_reuse",
+          "sha": "6e2097ee3164c6168bf8ca22c149865d6630aa2b"
+        }
+      ]
+    },
+    {
+      "version": "20261115145009",
+      "name": "opps106_qr_noncomplete_events",
+      "statement_count": 1,
+      "sql_chars": 4413,
+      "statements_sha256": "1f63e54674e84a6555d564445d23fb04140528fdf8a28e3f7372f1df38e1a5dd",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261115181500_opps106_qr_noncomplete_events.sql",
+          "version": "20261115181500",
+          "name": "opps106_qr_noncomplete_events",
+          "sha": "ea12b8aa376c9639042626a54152c847e60cb277"
+        }
+      ]
+    },
+    {
+      "version": "20261115152234",
+      "name": "opps106_single_order_qa_gate",
+      "statement_count": 1,
+      "sql_chars": 10869,
+      "statements_sha256": "e0b2eed0280f7692d220a5503c3a92795e499857ff3cb84f8fd4fa8547c355f5",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": [
+        {
+          "repo": "Joint_x_OPPS",
+          "ref": "feature/106-cafe-visibility-qr",
+          "path": "supabase/migrations/20261115193000_opps106_single_order_qa_gate.sql",
+          "version": "20261115193000",
+          "name": "opps106_single_order_qa_gate",
+          "sha": "6f0408e4e6c63a1efaee69246d88cb0f4ddf9698"
+        }
+      ]
+    },
+    {
+      "version": "20261118125001",
+      "name": "opps106_staging_payfast_receipt_classification",
+      "statement_count": 1,
+      "sql_chars": 4835,
+      "statements_sha256": "6128a6152dd765854dfce4cfebf30106e3afcae93fec5241b001a977d7ff0c13",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118125121",
+      "name": "opps106_staging_preserve_workspace_order_guard",
+      "statement_count": 1,
+      "sql_chars": 3918,
+      "statements_sha256": "37e06b9a6770825d322a33d0c55ee3bfcaeb075e6bc50d88aa79679908ffe5f8",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118125248",
+      "name": "opps106_staging_projection_classification_only_authorized",
+      "statement_count": 1,
+      "sql_chars": 4678,
+      "statements_sha256": "6f3fd68eb0dfb239f81b8c0eb86dcba33b8db0d92cdc6e127a7c30cf8ee703bd",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118130707",
+      "name": "opps106_staging_verified_qr_opps_order_metadata",
+      "statement_count": 1,
+      "sql_chars": 14217,
+      "statements_sha256": "b29b063a6fcfc16111b597edcdaa2f90af4d73ed222d358a697ec298f2707941",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118131726",
+      "name": "opps106_staging_persist_verified_gateway_environment",
+      "statement_count": 1,
+      "sql_chars": 7805,
+      "statements_sha256": "e3ea52683238523118e7e5e6144fb17c45c38eafabea197a2124591640c91915",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118133729",
+      "name": "opps106_staging_manual_counter_qr_concurrency_gate",
+      "statement_count": 1,
+      "sql_chars": 7673,
+      "statements_sha256": "f464b533836f00f3cc730f78fb1d304964843b58bf8b737bdda1681e92813e0b",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118134508",
+      "name": "opps106_staging_qr_unresolved_checkout_review_queue",
+      "statement_count": 1,
+      "sql_chars": 2379,
+      "statements_sha256": "8ec37820ba1d2ae844bba4a47e96f0e1a542e1c408d6121d5fb91a1ea84da0d4",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118152826",
+      "name": "opps106_staging_bound_checkout_identity",
+      "statement_count": 1,
+      "sql_chars": 15264,
+      "statements_sha256": "5756014fd96f0fb594aeb353f2a1c081665c52af993f73eeb219b291e58135e4",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118152951",
+      "name": "opps106_staging_verified_capture_quarantine",
+      "statement_count": 1,
+      "sql_chars": 2591,
+      "statements_sha256": "ee33e1d19bf85f7677e865e1c8d15e185530f12274e4ecf61d4d2d29e284c722",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118153343",
+      "name": "opps106_staging_checkout_review_audit",
+      "statement_count": 1,
+      "sql_chars": 6842,
+      "statements_sha256": "748d48294c3e347416b6223e2c86040b396b5b227daa23b84fa7fba1d14f6d65",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118164327",
+      "name": "opps106_staging_qr_review_status_failclosed",
+      "statement_count": 1,
+      "sql_chars": 4723,
+      "statements_sha256": "08839ce6603fb7fc53e91f821c04fa5cb57a257ec2a1c66ee4113932c54a9d81",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118170622",
+      "name": "opps106_staging_qr_reconciliation_packet",
+      "statement_count": 1,
+      "sql_chars": 4080,
+      "statements_sha256": "754ce370f54b9706dd3ededebe64b8549ef946e601186fdc9b56b832878b3638",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118171431",
+      "name": "harden_xlab_our_work_publication_access",
+      "statement_count": 1,
+      "sql_chars": 1131,
+      "statements_sha256": "7754911c9a0f71994ca6c25e499cda7c6f0c52a31d5c1577e80fb3bc3bb86103",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118171737",
+      "name": "xlab_our_work_qs_opt_in_fields",
+      "statement_count": 1,
+      "sql_chars": 582,
+      "statements_sha256": "ed7ed165facfef2f1fe6a77c2b8b13bd23fbf61e7216487852bb79201a5a69af",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261118172412",
+      "name": "qs_published_work_secure_invoker_feed",
+      "statement_count": 1,
+      "sql_chars": 1019,
+      "statements_sha256": "253f8c318b8bc69164d6bbc658df88ba4c959819f77cef9647c2b68913161dfb",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261124120218",
+      "name": "xlab_account_contact_preference",
+      "statement_count": 1,
+      "sql_chars": 1879,
+      "statements_sha256": "a4affd7e55c2eaec704751fd2977837dca79cdf8c383677b112a62550c8e6fb7",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261125064004",
+      "name": "brands_founding_closed_foundation",
+      "statement_count": 1,
+      "sql_chars": 13915,
+      "statements_sha256": "a7a411002e91d44ae1a79e6c277e4ee3cd9f75c39b2b53d4be404012bb33ad4d",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261125064334",
+      "name": "brands_founding_customer_api",
+      "statement_count": 1,
+      "sql_chars": 4029,
+      "statements_sha256": "de2c93e136bf620238dd6eec36193c141a6eeaa1db9c0b6389c7ef00ef60fd17",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129170934",
+      "name": "brands_workspace_drafts",
+      "statement_count": 1,
+      "sql_chars": 5778,
+      "statements_sha256": "b09dfcd39ecd67e8b163c4f1f77ba82e047fdbc00960b0823d67798dd000204e",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129175118",
+      "name": "brands_provisioning_readiness",
+      "statement_count": 1,
+      "sql_chars": 3125,
+      "statements_sha256": "708c153e53b3a5a2c0a35f055b76681afd0d6996761a02461ce74413df1f7136",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129175433",
+      "name": "brands_merchant_tenant_links",
+      "statement_count": 1,
+      "sql_chars": 1900,
+      "statements_sha256": "dff52b2b2a2bc99f338a1f6b3bb9224adced4b246c74a517096d4c25bf6a8109",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129181149",
+      "name": "brands_founding_overview",
+      "statement_count": 1,
+      "sql_chars": 4105,
+      "statements_sha256": "e400e26d664f8fa72e1f811e24b10d4694ea2f8d1f7a8ca5f85f51c508e2c1c6",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129181537",
+      "name": "brands_22a_commerce_helper_hardening",
+      "statement_count": 1,
+      "sql_chars": 2008,
+      "statements_sha256": "ec7a33349e148eed026ea95a81f5bedfa962a47131c614da854b3f1c54b7e388",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129181804",
+      "name": "brands_workspace_structured_v2",
+      "statement_count": 1,
+      "sql_chars": 7088,
+      "statements_sha256": "e1f7488e4fd1b9d4bc5a2791d959195c832dbb6fb7c06b34c52a803e2dd8f945",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129182359",
+      "name": "brands_private_media_slots",
+      "statement_count": 1,
+      "sql_chars": 4698,
+      "statements_sha256": "8b75e0a053c7160fd36c60d75793153ac525782f9d541ab75c8f7f4efecff8cc",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129182701",
+      "name": "brands_workspace_media_v3",
+      "statement_count": 1,
+      "sql_chars": 4482,
+      "statements_sha256": "2b2ce7001961a77f3b3acaae686480a02d5e520100fb48c38b608606d6c8729d",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129183247",
+      "name": "brands_account_identity_hardening",
+      "statement_count": 1,
+      "sql_chars": 4255,
+      "statements_sha256": "614375671b9b59eaa8225e5d0d1622967516a2141047b786910871361ebce611",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129191039",
+      "name": "xlab_authenticated_order_history",
+      "statement_count": 1,
+      "sql_chars": 1728,
+      "statements_sha256": "a58a3101ab8d900c19fb50bff5e74c17201cf6598eb6902263fb65fffee1a59c",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129195502",
+      "name": "brands_preparation_reviews",
+      "statement_count": 1,
+      "sql_chars": 6337,
+      "statements_sha256": "ddc71ead92e4e218b98354da3e369450fdf4158f89464fa5aef832c43139a756",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129195912",
+      "name": "brands_manufacturing_requests",
+      "statement_count": 1,
+      "sql_chars": 7123,
+      "statements_sha256": "ae0dfad356d039aed65b97b52430c98872d3ee6ab3d7e886de050cd38241353a",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129200732",
+      "name": "brands_manufacturing_sources",
+      "statement_count": 1,
+      "sql_chars": 8187,
+      "statements_sha256": "8fefc8d20a454c62c1a454845cf20698f37426e691a61744bf30ae77c0b59e1e",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129201406",
+      "name": "brands_workspace_account_links",
+      "statement_count": 1,
+      "sql_chars": 5286,
+      "statements_sha256": "646104081a3adcd89bb10db587b3cffc281a531d0750431e4002c7c7a3c5a5ae",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129202216",
+      "name": "brands_manufacturing_quote_bridge",
+      "statement_count": 1,
+      "sql_chars": 7570,
+      "statements_sha256": "24474c17d5640cf8c00e181b0c552a8f55461b4c9bdf87e20ba456dd5a330462",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129202735",
+      "name": "brands_manufacturing_quote_acceptance",
+      "statement_count": 1,
+      "sql_chars": 5985,
+      "statements_sha256": "e78d6e5768af39328c78961352bb71fea2cb36b37a78db6a48a2041f484e6034",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129203748",
+      "name": "brands_manufacturing_billing",
+      "statement_count": 1,
+      "sql_chars": 6968,
+      "statements_sha256": "0011e26775d06519f99174f6a1d3130d5d9bfba2c2f02a2551661f641f6192a1",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129204441",
+      "name": "brands_manufacturing_preflight",
+      "statement_count": 1,
+      "sql_chars": 7663,
+      "statements_sha256": "9f1c4b9d3d7cbbccd32074148ec33ea077b2c8427b304a0e661c421e05e930ce",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129205258",
+      "name": "brands_invoice_tenant_conversion_repair",
+      "statement_count": 1,
+      "sql_chars": 1116,
+      "statements_sha256": "030f1429ff2f5ac08260b61a45ea60a0fc8ebfd71e3a27770e57ec2f1c91ab84",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129205702",
+      "name": "brands_manufacturing_configurations",
+      "statement_count": 1,
+      "sql_chars": 7821,
+      "statements_sha256": "9201c5015388a9f4805e56b807c84ea55aa3e87bef25ef2875fbe06b057b1faa",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129205824",
+      "name": "brands_configuration_preflight_bridge",
+      "statement_count": 1,
+      "sql_chars": 1102,
+      "statements_sha256": "bea9fc1b491916fdbbb9f53122d501965d3917eb9e8c7ce9a33c4cd16aaf99bd",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129210314",
+      "name": "brands_inventory_mapping",
+      "statement_count": 1,
+      "sql_chars": 13591,
+      "statements_sha256": "096684352f8c3540c03bc9959441406cebe11ef07406486fde452e5f8827cb19",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129210648",
+      "name": "brands_order_preparation",
+      "statement_count": 1,
+      "sql_chars": 6308,
+      "statements_sha256": "49e462bbef4e5e13740b9a421cec7a72105cf302791b857f5fffdbba355332ea",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129212023",
+      "name": "brands_order_payment_projection",
+      "statement_count": 1,
+      "sql_chars": 5947,
+      "statements_sha256": "679df3199bf2dc9be43b016fabd39dba06a94c1d5820206111513f01bc382c29",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129212206",
+      "name": "brands_invoice_owned_itn_quarantine",
+      "statement_count": 1,
+      "sql_chars": 4098,
+      "statements_sha256": "d80d636c26ede3a314941c80a82bb250a7c010f7df82a0765de90800ac1473ef",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129212909",
+      "name": "brands_payment_evidence_review",
+      "statement_count": 1,
+      "sql_chars": 6224,
+      "statements_sha256": "956c8972c4e5bd90dadecd91dfd74f8228b458ce7ff61b7a5420ca228923c2ee",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129213346",
+      "name": "brands_invoice_provider_observations",
+      "statement_count": 1,
+      "sql_chars": 6480,
+      "statements_sha256": "9d0b1663f87e3d07248185992e9191ef0eac809214c0295d50e9986dff78bc87",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129213830",
+      "name": "brands_invoice_intents",
+      "statement_count": 1,
+      "sql_chars": 11116,
+      "statements_sha256": "c90792d72ce98e9e6d23ae1a08238c7017181a49e578a2e16804be471f4f47b6",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261129215656",
+      "name": "brands_invoice_sandbox_gate_scope",
+      "statement_count": 1,
+      "sql_chars": 1693,
+      "statements_sha256": "3d85b5d8fabd3963b8287ae245318770e4ae3620685098ef3273258385024d53",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261130051415",
+      "name": "brands_sandbox_confirmation",
+      "statement_count": 1,
+      "sql_chars": 4559,
+      "statements_sha256": "f45bdf9548b8191b1acab16bb8c76ef137233149f7dbab883da5818f7df95c44",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261130073429",
+      "name": "brands_shared_financial_status",
+      "statement_count": 1,
+      "sql_chars": 8350,
+      "statements_sha256": "940c40d346f43e8498b1249db72241f3d773faac51cf6a4c7b200c2f3b8c4f90",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261130080606",
+      "name": "brands_linked_order_financial_status",
+      "statement_count": 1,
+      "sql_chars": 11817,
+      "statements_sha256": "10dc4f60739dec2b69f97a145d19fec8dce8a5dab734993c2c8714598c4af02a",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261130094354",
+      "name": "brands_xos_financial_status",
+      "statement_count": 1,
+      "sql_chars": 2672,
+      "statements_sha256": "0f4b6a2e43e66d20546d4ec00885b3d4204b99ff98037e110cb4364b7387f400",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    },
+    {
+      "version": "20261130101154",
+      "name": "brands_stock_preparation",
+      "statement_count": 1,
+      "sql_chars": 9530,
+      "statements_sha256": "5193d38b35f13ad5aa5f452c7b1b3d2f271169c6148f0afbbe64955ae57c4f04",
+      "status": "ledger_sql_only",
+      "candidates": [],
+      "same_name_candidates": []
+    }
+  ]
+}
