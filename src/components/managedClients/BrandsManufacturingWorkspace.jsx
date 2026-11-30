@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import BrandsPurchaseRequirement from "@/components/purchaseorders/BrandsPurchaseRequirement";
+import BrandsProductionWorkspace from "@/components/managedClients/BrandsProductionWorkspace";
 import { RefreshCw, Search, LockKeyhole, AlertCircle, ArrowLeft, Boxes, CheckCircle2, Circle, Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,13 +17,14 @@ const rpcNames = {
   evidence: "admin_get_brands_payment_evidence",
   stock: "admin_get_brands_stock_preparation",
 };
+const productionRpcs = {configuration:"admin_get_brands_manufacturing_configuration",mapping:"admin_get_brands_inventory_mapping"};
 const label = value => String(value ?? "Not available").replaceAll("_", " ");
 const money = value => typeof value === "number" && Number.isFinite(value) ? new Intl.NumberFormat("en-ZA", {style:"currency",currency:"ZAR"}).format(value) : "Not available";
 const qty = value => typeof value === "number" && Number.isFinite(value) ? String(value) : "—";
 const date = value => value ? String(value).slice(0, 10) : "Not specified";
 const text = value => typeof value === "string" && value.trim() ? value : "Not specified";
 async function readRpc(token, name, args, signal) {
-  if (!BRANDS_WORKSPACE_PREVIEW || !token || (name !== "admin_list_brands_manufacturing_requests" && !Object.values(rpcNames).includes(name))) throw Error("Read unavailable");
+  if (!BRANDS_WORKSPACE_PREVIEW || !token || (name !== "admin_list_brands_manufacturing_requests" && ![...Object.values(rpcNames),...Object.values(productionRpcs)].includes(name))) throw Error("Read unavailable");
   const response = await fetch(import.meta.env.VITE_SUPABASE_URL + "/rest/v1/rpc/" + name, {
     method: "POST", cache: "no-store", signal,
     headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" },
@@ -80,12 +82,13 @@ function Queue({token,onBack,mode,initialRequestId,tenantId}) {
   return <div className="min-h-screen bg-slate-50"><main className="mx-auto max-w-7xl space-y-5 p-4 md:p-8">
     <Button variant="ghost" className="px-0" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4"/>{mode==="purchasing"?"Purchase orders":"Managed clients"}</Button>
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="text-xs uppercase tracking-[.18em] text-violet-600 font-semibold">Joint X / Operations</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">{mode==="purchasing"?"Manufacturing purchasing":"Manufacturing"}</h1><p className="mt-1 text-sm text-slate-500">{mode==="purchasing"?"Review exact shortages, compatible supplier options and existing purchase orders.":"Merchant enquiries, commercial readiness and material requirements."}</p></div>
+      <div><p className="text-xs uppercase tracking-[.18em] text-violet-600 font-semibold">Joint X / Operations</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">{mode==="purchasing"?"Manufacturing purchasing":mode==="production"?"Production & quality":"Manufacturing"}</h1><p className="mt-1 text-sm text-slate-500">{mode==="purchasing"?"Review exact shortages, compatible supplier options and existing purchase orders.":mode==="production"?"Review production specifications, material readiness, artwork and quality requirements.":"Merchant enquiries, commercial readiness and material requirements."}</p></div>
       <Button variant="outline" disabled={loading} onClick={()=>{setRows([]);setSelected(null);setLoading(true);setError("");setRefresh(n=>n+1);}}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button>
     </header>
     <div className="flex items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900"><LockKeyhole className="h-5 w-5 shrink-0"/><div><p className="font-semibold">Read-only staging preview</p><p>Manufacturing execution is not deployed. No purchases, reservations, production releases or fulfilment actions are available here.</p></div></div>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(([name,count,description])=><div key={name} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{name}</p><p className="my-1 text-3xl font-semibold tabular-nums text-slate-900">{loading||error?"—":count}</p><p className="text-xs text-slate-500">{description}</p></div>)}</div>
     {error&&<Notice>{error}</Notice>}
+    {!loading&&!error&&initialRequestId&&!rows.some(r=>r.id===initialRequestId)&&<Notice>The requested enquiry is not available in this loaded queue. Select an authorised enquiry to continue.</Notice>}
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
       <Panel title="Manufacturing queue">
         <div className="flex flex-col gap-2 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400"/><Input aria-label="Search manufacturing enquiries" className="pl-9" placeholder="Search brand, product, SKU" value={search} onChange={e=>{setSearch(e.target.value);setSelected(null);}}/></div>
@@ -101,21 +104,24 @@ function Detail({row,token,mode,tenantId}) {
   const [data,setData]=useState({}),[loading,setLoading]=useState(true),[failed,setFailed]=useState([]);
   useEffect(()=>{
     const controller=new AbortController();setLoading(true);setData({});setFailed([]);
-    Promise.allSettled(Object.entries(rpcNames).map(async ([key,name])=>{
+    const reports=mode==="production"?{...rpcNames,...productionRpcs}:rpcNames;
+    Promise.allSettled(Object.entries(reports).map(async ([key,name])=>{
       const report=await readRpc(token,name,{p_request_id:row.id},controller.signal);
       // Billing returns SQL NULL for an enquiry with no linked quote.
       if(key==="billing"&&report===null)return [key,null];
       if(!report||typeof report!=="object"||Array.isArray(report))throw Error(key);
-      if(!["evidence","billing"].includes(key)&&report.request_id!==row.id)throw Error(key);
+      if(!["evidence","billing","configuration","mapping"].includes(key)&&report.request_id!==row.id)throw Error(key);
+      if(key==="configuration"&&(!Array.isArray(report.quantities)||report.request_quantity!==row.quantity||report.release_enabled!==false))throw Error(key);
+      if(key==="mapping"&&(!Array.isArray(report.quantities)||!Array.isArray(report.mapping)||report.release_enabled!==false))throw Error(key);
       if(key==="billing"&&typeof report.quote_id!=="string")throw Error(key);
       return [key,report];
     })).then(results=>{
       if(controller.signal.aborted)return;
       setData(Object.fromEntries(results.filter(r=>r.status==="fulfilled").map(r=>r.value)));
-      setFailed(Object.keys(rpcNames).filter((_,i)=>results[i].status==="rejected"));setLoading(false);
+      setFailed(Object.keys(reports).filter((_,i)=>results[i].status==="rejected"));setLoading(false);
     });
     return ()=>controller.abort();
-  },[row.id,token]);
+  },[row.id,row.quantity,token,mode]);
   const model=summarizeManufacturing(row,data);
   const timeline=buildManufacturingTimeline(row,data);
   return <div className="min-w-0 space-y-4">
@@ -127,6 +133,7 @@ function Detail({row,token,mode,tenantId}) {
     </Panel>
     {!loading&&<>
     {mode==="purchasing"?<BrandsPurchaseRequirement report={data.stock} orderId={timeline.stages.find(s=>s.key==="order")?.state==="confirmed"?data.payment?.order_id:null} tenantId={tenantId} token={token} blocked={timeline.inconsistent||row.status==="closed"}/>:<div className="rounded-xl border bg-white p-3"><Link className="text-sm font-medium text-violet-700 underline" to={"/PurchaseOrders?view=manufacturing&request="+encodeURIComponent(row.id)}>Review materials in Purchasing</Link></div>}
+    {mode==="production"?<BrandsProductionWorkspace row={row} data={data} timeline={timeline}/>:<div className="rounded-xl border bg-white p-3"><Link className="text-sm font-medium text-violet-700 underline" to={"/ManagedClients?view=manufacturing&section=production&request="+encodeURIComponent(row.id)}>Open production & quality brief</Link></div>}
     <LifecycleTimeline timeline={timeline}/>
     <Panel title="Commercial & financial readiness">
       <Field name="Accepted revision" value={timeline.stages.find(s=>s.key==="quote")?.state==="confirmed"?"Recorded":"Not confirmed"}/>
