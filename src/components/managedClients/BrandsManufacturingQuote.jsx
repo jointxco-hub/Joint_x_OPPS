@@ -7,6 +7,27 @@ async function rpc(token,name,body,signal){
  if(!response.ok)throw Error("Quote request unavailable");
  return response.json();
 }
+function StockPreparation({token,requestId}){
+ const [report,setReport]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{
+ const controller=new AbortController();setReport(null);setLoading(true);setError(false);
+ rpc(token,"admin_get_brands_stock_preparation",{p_request_id:requestId},controller.signal).then(d=>{if(!Array.isArray(d?.rows)||!Array.isArray(d?.blockers))throw Error("Invalid stock preview");if(!controller.signal.aborted)setReport(d);}).catch(()=>{if(!controller.signal.aborted)setError(true);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+ return()=>controller.abort();
+ },[token,requestId,refresh]);
+ const labels={stock_unverified:"Stock count required",stock_count_stale:"Stock count expired",purchase_review:"Purchase review",stock_available:"Stock available — not reserved",reserved:"Requirement reserved"};
+ return <section className="rounded-xl border bg-white p-4 space-y-3">
+ <div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">Stock & purchasing preparation</h4><p className="text-xs text-slate-500">Exact inventory variants · read-only</p></div><Button type="button" variant="outline" disabled={loading} onClick={()=>setRefresh(n=>n+1)}>Refresh stock</Button></div>
+ {loading?<p role="status" className="text-sm">Checking inventory availability…</p>:error?<p role="alert" className="text-sm text-red-700">Stock preview unavailable.</p>:report&&<>
+ <p className="text-sm font-medium">{report.all_reserved?"Existing reservations cover requirement":report.verified_stock_coverage?"Verified stock covers requirement — reservation not confirmed":"Stock review required"}</p>
+ {report.blockers.map(code=><p key={code} className="text-xs text-amber-900">{code.replaceAll("_"," ")}</p>)}
+ {report.rows.map(r=><div key={r.variant_id} className="rounded-lg border p-3 space-y-2 text-sm"><div className="flex flex-wrap justify-between gap-2"><strong>{r.size} / {r.colour} · {r.required_qty} units</strong><span className="text-xs font-medium">{labels[r.status]||"Review required"}</span></div><p className="text-xs break-all">SKU: {r.sku}</p>
+ <div className="grid grid-cols-2 gap-2 text-xs"><p>Available: {r.available_qty??"Unverified"}</p><p>Shortage: {r.shortage_qty??"Unknown"}</p><p>Already reserved for order: {r.own_reserved_qty}</p><p>Count: {r.balance_verified_at?new Date(r.balance_verified_at).toLocaleString("en-ZA"):"Not verified"}</p></div>
+ {r.status==="purchase_review"&&<div className="border-t pt-2 space-y-1"><p className="text-xs font-medium">Approved exact supplier mappings (not stock confirmations)</p>{!r.supplier_candidates?.length?<p className="text-xs text-slate-500">No approved exact supplier mapping returned. Source manually.</p>:r.supplier_candidates.map(s=><p key={s.supplier_variant_id} className="text-xs">{s.supplier_name||"Supplier"} · {s.supplier_sku} · {s.unit_cost==null?"Cost unconfirmed":money(Math.round(Number(s.unit_cost)*100))+" / unit"}{s.lead_time_days!=null?" · "+s.lead_time_days+" days recorded":""}</p>)}</div>}
+ </div>)}
+ <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Counts must be verified within {report.balance_max_age_hours} hours for this pilot. Availability is not a reservation. Shortages are planning quantities only; supplier availability and prices require confirmation. No purchase order, reservation, stock deduction or release is created here.</p></>}
+ </section>;
+}
+
 function OrderPreparation({token,requestId}){
  const [report,setReport]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
  useEffect(()=>{
@@ -188,6 +209,7 @@ export default function BrandsManufacturingQuote({token,request}){
  {quote&&state==="ready"&&<InvoiceIntentPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<PreflightPanel token={token} requestId={request.id}/>}
  {quote&&state==="ready"&&<OrderPreparation token={token} requestId={request.id}/>}
+ {quote&&state==="ready"&&<StockPreparation token={token} requestId={request.id}/>}
  {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
  </section>;
 }
