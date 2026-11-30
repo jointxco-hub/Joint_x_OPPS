@@ -1,0 +1,95 @@
+-- REVIEW ONLY. Run solely inside a staging rollback transaction. No deploy.
+create table brands_private.rehearsal_activation_receipts(
+ request_id uuid primary key references brands_private.manufacturing_requests(id),
+ quote_id uuid not null unique references public.opps_quotes(id),invoice_id uuid not null unique references public.opps_invoices(id),
+ order_id uuid not null unique,tenant_id uuid not null,client_id uuid not null,actor_id uuid not null,accepted_revision_id uuid not null,ledger_snapshot jsonb not null,
+ phase text not null default 'creating' check(phase in ('creating','frozen'))
+);
+alter table brands_private.rehearsal_activation_receipts enable row level security;
+revoke all on brands_private.rehearsal_activation_receipts from public,anon,authenticated,service_role;
+create or replace function brands_private.guard_manufacturing_order()
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ if exists(select 1 from brands_private.manufacturing_quote_links l where l.quote_id=new.source_quote_id or l.quote_id=(select i.source_quote_id from public.opps_invoices i where i.id=new.source_invoice_id)) then
+ if tg_op<>'INSERT' or not exists(select 1 from brands_private.rehearsal_activation_receipts a where a.order_id=new.id and a.quote_id=new.source_quote_id and a.invoice_id=new.source_invoice_id and a.tenant_id=new.tenant_id and a.client_id=new.client_id and a.actor_id=auth.uid() and a.phase='creating' and new.status='confirmed' and new.is_test and new.excluded_from_reports and new.payment_status='reconciliation_required') then raise exception 'Brands manufacturing order release is not enabled' using errcode='42501';end if;
+ end if;return new;
+end $$;
+create or replace function brands_private.guard_manufacturing_invoice_order_link()
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ if tg_op='UPDATE' and exists(select 1 from brands_private.rehearsal_activation_receipts a where a.invoice_id=old.id and a.phase='frozen') and (new.source_order_id is distinct from old.source_order_id or new.source_quote_id is distinct from old.source_quote_id) then raise exception 'Frozen activation invoice relation' using errcode='42501';end if;
+ if new.source_order_id is not null and exists(select 1 from brands_private.manufacturing_quote_links l where l.quote_id=new.source_quote_id) then
+ if not exists(select 1 from brands_private.rehearsal_activation_receipts a join public.orders o on o.id=a.order_id and o.source_invoice_id=a.invoice_id and o.source_quote_id=a.quote_id and o.tenant_id=a.tenant_id and o.client_id=a.client_id where a.invoice_id=new.id and a.quote_id=new.source_quote_id and a.order_id=new.source_order_id and a.tenant_id=new.tenant_id and a.client_id=new.customer_id and a.actor_id=auth.uid() and a.phase='creating') then raise exception 'Brands manufacturing order release is not enabled' using errcode='42501';end if;
+ end if;return new;
+end $$;
+create function brands_private.rehearsal_freeze_activated_order()
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+declare a brands_private.rehearsal_activation_receipts;
+begin
+ select * into a from brands_private.rehearsal_activation_receipts where order_id=old.id;
+ if found then
+  if tg_op='UPDATE' and a.phase='creating' and a.actor_id=auth.uid() and (to_jsonb(new)-'current_tags'-'updated_at')=(to_jsonb(old)-'current_tags'-'updated_at') then return new;end if;
+  raise exception 'Manufacturing preparation hold' using errcode='42501';
+ end if;
+ if tg_op='DELETE' then return old;end if;return new;
+end $$;
+revoke all on function brands_private.rehearsal_freeze_activated_order() from public,anon,authenticated,service_role;
+create trigger aaa_brands_rehearsal_freeze before update or delete on public.orders for each row execute function brands_private.rehearsal_freeze_activated_order();
+create function public.rehearse_brands_controlled_activation(p_request_id uuid,p_expected_revision uuid)
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare r brands_private.manufacturing_requests; q public.opps_quotes; inv public.opps_invoices; o public.orders; report jsonb; item jsonb; component jsonb; products jsonb:='[]'; manifest jsonb:='[]'; lid text; oid uuid; ono text; unit_rate numeric; total numeric; mapped_total numeric; ledger_before jsonb; ledger_after jsonb; linked public.opps_invoices;
+begin
+ perform brands_private.require_preparation_reviewer();
+ if coalesce(public.current_user_app_role(),'') not in ('admin','finance_admin','finance','manager') then raise exception 'Finance access required' using errcode='42501';end if;
+ select mr.* into r from brands_private.manufacturing_requests mr join public.clients c on c.id=mr.client_id join public.tenants t on t.id=c.tenant_id and t.slug='joint-x' and t.status='active' where mr.id=p_request_id and public.can_access_tenant(t.id) for update of mr;
+ if not found then raise exception 'Request unavailable' using errcode='42501';end if;
+ select oq.* into q from brands_private.manufacturing_quote_links l join public.opps_quotes oq on oq.id=l.quote_id where l.request_id=r.id for update of oq;
+ if q.id is null or q.accepted_revision_id is distinct from p_expected_revision or p_expected_revision is null then raise exception 'Accepted revision changed' using errcode='40001';end if;
+ select * into inv from public.opps_invoices where id=q.converted_invoice_id and tenant_id=q.tenant_id and customer_id=q.customer_id and source_quote_id=q.id for update;
+ if not found then raise exception 'Invoice missing' using errcode='40001';end if;
+ if brands_private.manufacturing_financial_status(inv.id,inv.customer_id,inv.tenant_id)->>'financial_state' is distinct from 'manual_evidence_reviewed' then raise exception 'Independent manual settlement review required' using errcode='42501';end if;
+ if q.converted_order_id is not null then
+ select * into o from public.orders where id=q.converted_order_id and tenant_id=q.tenant_id and client_id=q.customer_id and source_quote_id=q.id and source_invoice_id=inv.id;
+ if not found or inv.source_order_id is distinct from o.id or o.source_metadata->>'brands_preparation_rehearsal' is distinct from 'true' or not exists(select 1 from brands_private.rehearsal_activation_receipts a where a.order_id=o.id and a.request_id=r.id and a.invoice_id=inv.id and a.quote_id=q.id and a.phase='frozen') then raise exception 'Existing order requires reconciliation' using errcode='40001';end if;
+ return jsonb_build_object('order_id',o.id,'replayed',true);
+ end if;
+ if r.source_kind is distinct from 'catalogue' or r.snapshot->'manufacturing'->'printIds' is distinct from '[]'::jsonb or r.snapshot->'manufacturing'->'addonIds' is distinct from '[]'::jsonb or r.snapshot->'request_selection'->'print_ids' is distinct from '[]'::jsonb or r.snapshot->'request_selection'->'addon_ids' is distinct from '[]'::jsonb then raise exception 'Explicit catalogue blank selection required' using errcode='22023';end if;
+ perform 1 from public.xlab_products where id=r.source_ref for share;
+ perform 1 from public.inventory_products ip join brands_private.manufacturing_variant_maps m on m.inventory_product_id=ip.id join brands_private.manufacturing_quote_config_bindings b on b.request_id=m.request_id and b.configuration_revision=m.configuration_revision and b.mapping_revision=m.mapping_revision where m.request_id=r.id for share of ip;
+ perform 1 from public.inventory_variants iv join brands_private.manufacturing_variant_maps m on exists(select 1 from jsonb_array_elements(m.mapping) x where x->>'variant_id'=iv.id::text) join brands_private.manufacturing_quote_config_bindings b on b.request_id=m.request_id and b.configuration_revision=m.configuration_revision and b.mapping_revision=m.mapping_revision where m.request_id=r.id order by iv.id for share of iv;
+ report:=public.admin_get_brands_order_preparation(r.id);
+ if report->>'preparation_checks_pass' is distinct from 'true' or report->>'scope' is distinct from 'blank_only' then raise exception 'Preparation incomplete' using errcode='40001';end if;
+ if jsonb_array_length(report->'commercial_lines')<>1 then raise exception 'Single blank line pilot only' using errcode='22023';end if;
+ item:=report->'commercial_lines'->0;unit_rate:=(item->>'rate')::numeric;total:=(report->>'accepted_total')::numeric;
+ if item->>'role'<>'product' or coalesce((item->>'tax_percentage')::numeric,0)<>0 or coalesce((item->>'discount')::numeric,0)<>0 or (item->>'quantity')::numeric<>r.quantity or unit_rate*r.quantity<>total or (item->>'item_total')::numeric<>total then raise exception 'Commercial arithmetic outside pilot' using errcode='22023';end if;
+ select coalesce(jsonb_agg(to_jsonb(p) order by p.id),'[]') into ledger_before from public.invoice_payments p where p.invoice_id=inv.id;
+ for component in select value from jsonb_array_elements(report->'proposed_components') loop
+ lid:=gen_random_uuid()::text;
+ products:=products||jsonb_build_array(jsonb_build_object('line_id',lid,'line_role','product','name',item->>'item_name','size',component->>'size','colour',component->>'colour','quantity',component->'quantity','price',unit_rate,'unit_price',unit_rate,'line_total',unit_rate*(component->>'quantity')::numeric,'production_scope','blank_only','source','quote','source_metadata',jsonb_build_object('quote_line_number',item->'line_number','inventory_variant_id',component->>'inventory_variant_id','sku',component->>'sku')));
+ manifest:=manifest||jsonb_build_array(component||jsonb_build_object('line_id',lid));
+ end loop;
+ select sum((x->>'line_total')::numeric) into mapped_total from jsonb_array_elements(products) x;
+ if mapped_total is distinct from total then raise exception 'Split total mismatch';end if;
+ oid:=gen_random_uuid();ono:='ORD-Q-'||upper(substr(replace(oid::text,'-',''),1,10));
+ insert into brands_private.rehearsal_activation_receipts(request_id,quote_id,invoice_id,order_id,tenant_id,client_id,actor_id,accepted_revision_id,ledger_snapshot) values(r.id,q.id,inv.id,oid,q.tenant_id,q.customer_id,auth.uid(),q.accepted_revision_id,ledger_before);
+ -- Deliberately NOT paid: the existing invoice ledger remains authoritative.
+ -- No new payment reference, no inventory_item_id (legacy stock movement path).
+ insert into public.orders(id,client_name,client_email,client_phone,client_id,tenant_id,order_number,status,pipeline_stage,priority,source,products,total_amount,deposit_paid,payment_status,print_type,production_detail_stage,production_hold_reason,source_quote_id,source_invoice_id,source_metadata,is_test,excluded_from_reports)
+ values(oid,q.customer_name,q.customer_email,q.customer_phone,q.customer_id,q.tenant_id,ono,'confirmed','received','normal','opps',products,total,0,'reconciliation_required','none','preflight','Rollback rehearsal: independently reviewed manual settlement; stock and release unresolved',q.id,inv.id,jsonb_build_object('brands_preparation_rehearsal',true,'accepted_revision_id',q.accepted_revision_id,'request_id',r.id),true,true);
+ for component in select value from jsonb_array_elements(manifest) loop
+ insert into public.order_line_component_snapshots(tenant_id,order_id,line_id,component_type,label,quantity_per_unit,inventory_product_id,resolved_inventory_variant_id,artwork_revision_ids,created_by,breakdown_role)
+ values(q.tenant_id,oid,component->>'line_id','blank_garment',component->>'sku',1,(component->>'inventory_product_id')::uuid,(component->>'inventory_variant_id')::uuid,'{}'::uuid[],auth.uid(),'base');
+ end loop;
+ linked:=public.link_invoice_to_order_relational(inv.id,oid,null);
+ if linked.source_order_id is distinct from oid then raise exception 'Invoice link failed';end if;
+ update public.opps_quotes set status='converted',converted_order_id=oid,updated_at=now(),updated_by=auth.uid() where id=q.id;
+ insert into public.opps_quote_events(quote_id,tenant_id,revision_id,event_type,actor_kind,actor_user_id,metadata) values(q.id,q.tenant_id,q.accepted_revision_id,'converted','staff',auth.uid(),jsonb_build_object('order_id',oid,'order_number',ono,'invoice_link_status','linked','rehearsal',true));
+ select coalesce(jsonb_agg(to_jsonb(p) order by p.id),'[]') into ledger_after from public.invoice_payments p where p.invoice_id=inv.id;
+ if ledger_before is distinct from ledger_after then raise exception 'Ledger mutated';end if;
+ if brands_private.manufacturing_financial_status(inv.id,inv.customer_id,inv.tenant_id)->>'financial_state' is distinct from 'manual_evidence_reviewed' then raise exception 'Linked financial status changed';end if;
+ update brands_private.rehearsal_activation_receipts set phase='frozen' where order_id=oid;
+ return jsonb_build_object('order_id',oid,'replayed',false,'release_enabled',false);
+end $$;
+revoke all on function public.rehearse_brands_controlled_activation(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.rehearse_brands_controlled_activation(uuid,uuid) to authenticated;
+
