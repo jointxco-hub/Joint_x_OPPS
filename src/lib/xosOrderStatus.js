@@ -212,7 +212,7 @@ export function getXosManufacturingTracking(order) {
     paymentLabel: payment?.label || 'Payment review required',
     steps: [
       { key: 'order', label: 'Order linked', state: linked ? 'recorded' : 'review' },
-      { key: 'payment', label: 'Invoice payment evidence', state: linked ? 'recorded' : 'review' },
+      { key: 'payment', label: 'Invoice payment evidence', state: linked && ['settled_recorded','manual_evidence_reviewed'].includes(finance.financial_state) ? 'recorded' : 'review' },
       { key: 'production', label: 'Production', state: 'unavailable' },
       { key: 'quality', label: 'Quality & packing', state: 'unavailable' },
       { key: 'handover', label: 'Dispatch or collection', state: 'unavailable' },
