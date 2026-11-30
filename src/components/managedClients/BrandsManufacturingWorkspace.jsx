@@ -1,0 +1,142 @@
+import { useEffect, useMemo, useState } from "react";
+import { RefreshCw, Search, LockKeyhole, AlertCircle, ArrowLeft, Boxes } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { supabase } from "@/lib/supabaseClient";
+import { useWorkspace } from "@/lib/WorkspaceContext";
+import { summarizeManufacturing } from "@/lib/brandsManufacturingWorkspace";
+
+export const BRANDS_WORKSPACE_PREVIEW = import.meta.env.VITE_SUPABASE_URL === "https://tijiamrfnxrbitafiflj.supabase.co" && import.meta.env.VITE_BRANDS_SANDBOX === "true";
+const rpcNames = {
+  preparation: "admin_get_brands_order_preparation",
+  payment: "admin_get_brands_order_payment_projection",
+  evidence: "admin_get_brands_payment_evidence",
+  stock: "admin_get_brands_stock_preparation",
+};
+const label = value => String(value ?? "Not available").replaceAll("_", " ");
+const money = value => typeof value === "number" && Number.isFinite(value) ? new Intl.NumberFormat("en-ZA", {style:"currency",currency:"ZAR"}).format(value) : "Not available";
+const qty = value => typeof value === "number" && Number.isFinite(value) ? String(value) : "—";
+const date = value => value ? String(value).slice(0, 10) : "Not specified";
+const text = value => typeof value === "string" && value.trim() ? value : "Not specified";
+async function readRpc(token, name, args, signal) {
+  if (!BRANDS_WORKSPACE_PREVIEW || !token || (name !== "admin_list_brands_manufacturing_requests" && !Object.values(rpcNames).includes(name))) throw Error("Read unavailable");
+  const response = await fetch(import.meta.env.VITE_SUPABASE_URL + "/rest/v1/rpc/" + name, {
+    method: "POST", cache: "no-store", signal,
+    headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  if (!response.ok) throw Error(response.status === 403 || response.status === 401 ? "Access denied" : "Read unavailable");
+  return response.json();
+}
+function Panel({title, children}) {
+  return <section className="rounded-2xl border border-slate-200 bg-white p-4 md:p-5 space-y-3"><h3 className="font-semibold text-slate-900">{title}</h3>{children}</section>;
+}
+function Field({name, value}) {
+  return <div className="flex flex-wrap items-start justify-between gap-2 text-sm"><span className="text-slate-500">{name}</span><span className="font-medium text-slate-900 break-all text-right">{value ?? "Not available"}</span></div>;
+}
+function Notice({children}) {
+  return <div role="status" className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0"/><span>{children}</span></div>;
+}
+export default function BrandsManufacturingWorkspace({onBack}) {
+  const {currentWorkspace} = useWorkspace();
+  // Client-side preview and tenant selection only; the existing RPCs independently enforce reviewer/finance access.
+  if (!BRANDS_WORKSPACE_PREVIEW || currentWorkspace?.slug !== "joint-x") return <div className="p-6"><Button variant="outline" onClick={onBack}>Back to managed clients</Button><p className="mt-4 text-sm">Manufacturing preview is unavailable in this workspace.</p></div>;
+  return <SessionWorkspace key={currentWorkspace.tenantId} onBack={onBack}/>;
+}
+function SessionWorkspace({onBack}) {
+  const [session,setSession] = useState(undefined);
+  useEffect(()=>{
+    if(!supabase){setSession(null);return;}
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next?.user && !next.user.is_anonymous ? next : null));
+    return ()=>subscription.unsubscribe();
+  },[]);
+  if(session===undefined) return <p role="status" className="p-6 text-sm">Checking manufacturing access…</p>;
+  if(!session) return <div className="p-6 space-y-4"><Button variant="outline" onClick={onBack}>Back to managed clients</Button><p role="alert">Sign in to view manufacturing enquiries.</p></div>;
+  // Remount and discard previous account/token data on auth changes.
+  return <Queue key={session.user.id+":"+session.access_token} token={session.access_token} onBack={onBack}/>;
+}
+function Queue({token,onBack}) {
+  const [rows,setRows]=useState([]), [loading,setLoading]=useState(true), [error,setError]=useState(""), [refresh,setRefresh]=useState(0);
+  const [search,setSearch]=useState(""), [filter,setFilter]=useState("open"), [selected,setSelected]=useState(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    setRows([]);setSelected(null);setLoading(true);setError("");
+    readRpc(token,"admin_list_brands_manufacturing_requests",{},controller.signal).then(data=>{
+      if(!Array.isArray(data)||data.some(r=>typeof r?.id!=="string"))throw Error("Invalid response");
+      if(!controller.signal.aborted)setRows(data);
+    }).catch(()=>{if(!controller.signal.aborted)setError("Manufacturing enquiries could not be loaded. Access may be restricted.");})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+    return ()=>controller.abort();
+  },[token,refresh]);
+  const filtered=useMemo(()=>rows.filter(r=>{
+    const matches=filter==="all"||(filter==="open"?r.status!=="closed":r.status===filter);
+    return matches && [r.id,r.snapshot?.brand_name,r.snapshot?.product_name,r.snapshot?.sku,r.status].some(v=>String(v??"").toLowerCase().includes(search.trim().toLowerCase()));
+  }),[rows,filter,search]);
+  const active=filtered.find(r=>r.id===selected);
+  const stats=[["Loaded enquiries",rows.length,"Latest 100 max"],["New",rows.filter(r=>r.status==="new").length,"Awaiting review"],["Reviewing",rows.filter(r=>r.status==="reviewing").length,"Commercial preparation"],["Needs information",rows.filter(r=>r.status==="needs_information").length,"Merchant input"]];
+  return <div className="min-h-screen bg-slate-50"><main className="mx-auto max-w-7xl space-y-5 p-4 md:p-8">
+    <Button variant="ghost" className="px-0" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4"/>Managed clients</Button>
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div><p className="text-xs uppercase tracking-[.18em] text-violet-600 font-semibold">Joint X / Operations</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">Manufacturing</h1><p className="mt-1 text-sm text-slate-500">Merchant enquiries, commercial readiness and material requirements.</p></div>
+      <Button variant="outline" disabled={loading} onClick={()=>{setRows([]);setSelected(null);setLoading(true);setError("");setRefresh(n=>n+1);}}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button>
+    </header>
+    <div className="flex items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900"><LockKeyhole className="h-5 w-5 shrink-0"/><div><p className="font-semibold">Read-only staging preview</p><p>Manufacturing execution is not deployed. No purchases, reservations, production releases or fulfilment actions are available here.</p></div></div>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(([name,count,description])=><div key={name} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{name}</p><p className="my-1 text-3xl font-semibold tabular-nums text-slate-900">{loading||error?"—":count}</p><p className="text-xs text-slate-500">{description}</p></div>)}</div>
+    {error&&<Notice>{error}</Notice>}
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+      <Panel title="Manufacturing queue">
+        <div className="flex flex-col gap-2 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400"/><Input aria-label="Search manufacturing enquiries" className="pl-9" placeholder="Search brand, product, SKU" value={search} onChange={e=>{setSearch(e.target.value);setSelected(null);}}/></div>
+        <select aria-label="Filter enquiry status" className="rounded-lg border bg-white px-2 py-2 text-sm" value={filter} onChange={e=>{setFilter(e.target.value);setSelected(null);}}>{["open","new","reviewing","needs_information","closed","all"].map(x=><option value={x} key={x}>{label(x)}</option>)}</select></div>
+        {loading?<p role="status" className="py-4 text-sm text-slate-500">Loading enquiries…</p>:error?null:filtered.length===0?<p className="py-6 text-sm text-slate-500">No matching enquiries in the loaded queue.</p>:<div className="space-y-2">{filtered.map(r=><button key={r.id} type="button" aria-pressed={selected===r.id} className={"w-full rounded-xl border p-3 text-left "+(selected===r.id?"border-violet-300 bg-violet-50":"hover:bg-slate-50")} onClick={()=>setSelected(r.id)}><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{text(r.snapshot?.brand_name)}</p><p className="mt-1 font-medium break-words">{text(r.snapshot?.product_name)}</p><p className="mt-1 text-xs text-slate-500">{qty(r.quantity)} units · {label(r.status)} · Due {date(r.deadline)}</p></button>)}</div>}
+        <p className="text-xs text-slate-500">Counts describe the loaded enquiry queue, not all orders or live production stages.</p>
+      </Panel>
+      {active?<Detail key={active.id+":"+active.updated_at+":"+refresh} token={token} row={active}/>:<Panel title="Readiness review"><div className="py-12 text-center text-slate-500"><Boxes className="mx-auto mb-3 h-8 w-8"/><p className="text-sm">Select an enquiry to inspect its current readiness.</p></div></Panel>}
+    </div>
+  </main></div>;
+}
+function Detail({row,token}) {
+  const [data,setData]=useState({}),[loading,setLoading]=useState(true),[failed,setFailed]=useState([]);
+  useEffect(()=>{
+    const controller=new AbortController();setLoading(true);setData({});setFailed([]);
+    Promise.allSettled(Object.entries(rpcNames).map(async ([key,name])=>{
+      const report=await readRpc(token,name,{p_request_id:row.id},controller.signal);
+      if(!report||typeof report!=="object"||Array.isArray(report))throw Error(key);
+      if(key!=="evidence"&&report.request_id!==row.id)throw Error(key);
+      return [key,report];
+    })).then(results=>{
+      if(controller.signal.aborted)return;
+      setData(Object.fromEntries(results.filter(r=>r.status==="fulfilled").map(r=>r.value)));
+      setFailed(Object.keys(rpcNames).filter((_,i)=>results[i].status==="rejected"));setLoading(false);
+    });
+    return ()=>controller.abort();
+  },[row.id,token]);
+  const model=summarizeManufacturing(row,data);
+  return <div className="min-w-0 space-y-4">
+    <Panel title={text(row.snapshot?.product_name)}>
+      <p className="text-xs text-slate-500 break-all">Request {row.id}</p>
+      <Field name="Merchant" value={text(row.snapshot?.brand_name)}/><Field name="Quantity" value={qty(row.quantity)}/><Field name="Deadline" value={date(row.deadline)}/><Field name="Request status" value={label(row.status)}/>
+      <div className="rounded-xl bg-slate-100 p-3"><p className="text-xs text-slate-500">Next review</p><p className="font-semibold">{loading?"Checking readiness…":model.next}</p></div>
+      {failed.length>0&&<Notice>Some reports are unavailable or restricted: {failed.join(", ")}. Missing evidence does not imply clearance.</Notice>}
+    </Panel>
+    {!loading&&<>
+    <Panel title="Commercial & financial readiness">
+      <Field name="Accepted revision" value={data.preparation?.accepted_revision_id?"Recorded":"Not confirmed"}/>
+      <Field name="Invoice" value={data.preparation?.invoice_number||data.payment?.invoice_id||"Not confirmed"}/>
+      <Field name="Invoice total" value={money(data.payment?.invoice_total)}/>
+      <Field name="Recorded balance" value={money(data.payment?.recorded_balance)}/>
+      <Field name="Ledger status" value={label(data.payment?.ledger_state)}/>
+      <Field name="Manual evidence" value={model.adverse?"Adverse evidence — review required":model.manual?"Reviewed (not live provider verification)":"Not confirmed"}/>
+      <Field name="Preparation" value={data.preparation?.preparation_checks_pass===true?"Checks passed — not release authority":"Not confirmed"}/>
+      {model.linked&&<Notice>Order linked: {data.payment.order_id}. Live manufacturing stage tracking is not connected.</Notice>}
+    </Panel>
+    <Panel title="Materials & stock">
+      <Field name="Verified coverage" value={model.verifiedCoverage?"Verified by preparation report":"Not confirmed"}/>
+      {model.rows.length===0?<p className="text-sm text-slate-500">No stock breakdown available. Do not assume zero shortage.</p>:<div className="space-y-2">{model.rows.map((r,i)=><div key={r.variant_id||i} className="rounded-xl border p-3 space-y-1"><p className="font-medium text-sm">{text(r.sku)} · {text(r.colour)} / {text(r.size)}</p><Field name="Required" value={qty(r.required_qty)}/><Field name="Available" value={qty(r.available_qty)}/><Field name="Reserved for order" value={qty(r.own_reserved_qty)}/><Field name="Shortage" value={qty(r.shortage_qty)}/><p className="text-xs text-slate-500">{label(r.status)} · Count {date(r.balance_verified_at)}</p></div>)}</div>}
+    </Panel>
+    <Panel title="Blockers and action authority">
+      {model.blockers.length>0?<ul className="space-y-1 text-sm text-amber-900">{model.blockers.map(b=><li key={b}>{label(b)}</li>)}</ul>:<p className="text-sm text-slate-500">No blockers returned by the available preparation reports. This is not production clearance.</p>}
+      <div className="space-y-2 border-t pt-3">{["Activate order","Approve purchase","Release production","Pick materials","Inspect and pack","Dispatch and deliver"].map(a=><div key={a} className="flex justify-between gap-2 text-sm text-slate-500"><span>{a}</span><span className="flex items-center gap-1"><LockKeyhole className="h-3 w-3"/>Not deployed</span></div>)}</div>
+    </Panel>
+    </>}
+  </div>;
+}
