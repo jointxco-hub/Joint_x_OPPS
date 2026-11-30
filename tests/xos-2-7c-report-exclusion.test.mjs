@@ -53,7 +53,10 @@ test("Orders.jsx: the payment-health flag summary is computed from a reports-exc
 test("Orders.jsx: the list/table row filter (`filtered`) itself is NOT restricted by excluded_from_reports - excluded orders stay visible in the list, with a badge, per Phase C2", async () => {
   const source = await readSource("src/pages/Orders.jsx");
   const filteredStart = source.indexOf("const filtered = useMemo(() => orders.filter(o => {");
-  const filteredBody = source.slice(filteredStart, source.indexOf("}), [orders, statusFilter, assigneeFilter, search]);", filteredStart));
+  assert.ok(filteredStart >= 0, "list filter must exist");
+  const filterEnd = source.indexOf("\n  }), [orders, statusFilter, assigneeFilter, search, users]);", filteredStart);
+  assert.ok(filterEnd > filteredStart, "list filter boundary must exist");
+  const filteredBody = source.slice(filteredStart, filterEnd);
   assert.ok(!filteredBody.includes("excluded_from_reports"), "the list/table view must still show excluded orders, only calculations exclude them");
 });
 
