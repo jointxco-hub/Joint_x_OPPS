@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import BrandsPurchaseRequirement from "@/components/purchaseorders/BrandsPurchaseRequirement";
 import BrandsProductionWorkspace from "@/components/managedClients/BrandsProductionWorkspace";
+import BrandsFulfilmentWorkspace from "@/components/managedClients/BrandsFulfilmentWorkspace";
 import { RefreshCw, Search, LockKeyhole, AlertCircle, ArrowLeft, Boxes, CheckCircle2, Circle, Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,7 +83,7 @@ function Queue({token,onBack,mode,initialRequestId,tenantId}) {
   return <div className="min-h-screen bg-slate-50"><main className="mx-auto max-w-7xl space-y-5 p-4 md:p-8">
     <Button variant="ghost" className="px-0" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4"/>{mode==="purchasing"?"Purchase orders":"Managed clients"}</Button>
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="text-xs uppercase tracking-[.18em] text-violet-600 font-semibold">Joint X / Operations</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">{mode==="purchasing"?"Manufacturing purchasing":mode==="production"?"Production & quality":"Manufacturing"}</h1><p className="mt-1 text-sm text-slate-500">{mode==="purchasing"?"Review exact shortages, compatible supplier options and existing purchase orders.":mode==="production"?"Review production specifications, material readiness, artwork and quality requirements.":"Merchant enquiries, commercial readiness and material requirements."}</p></div>
+      <div><p className="text-xs uppercase tracking-[.18em] text-violet-600 font-semibold">Joint X / Operations</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">{mode==="purchasing"?"Manufacturing purchasing":mode==="production"?"Production & quality":mode==="fulfilment"?"Manufacturing fulfilment":"Manufacturing"}</h1><p className="mt-1 text-sm text-slate-500">{mode==="purchasing"?"Review exact shortages, compatible supplier options and existing purchase orders.":mode==="production"?"Review production specifications, material readiness, artwork and quality requirements.":mode==="fulfilment"?"Review linked collection and courier records, packing evidence and handover requirements.":"Merchant enquiries, commercial readiness and material requirements."}</p></div>
       <Button variant="outline" disabled={loading} onClick={()=>{setRows([]);setSelected(null);setLoading(true);setError("");setRefresh(n=>n+1);}}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button>
     </header>
     <div className="flex items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900"><LockKeyhole className="h-5 w-5 shrink-0"/><div><p className="font-semibold">Read-only staging preview</p><p>Manufacturing execution is not deployed. No purchases, reservations, production releases or fulfilment actions are available here.</p></div></div>
@@ -134,6 +135,7 @@ function Detail({row,token,mode,tenantId}) {
     {!loading&&<>
     {mode==="purchasing"?<BrandsPurchaseRequirement report={data.stock} orderId={timeline.stages.find(s=>s.key==="order")?.state==="confirmed"?data.payment?.order_id:null} tenantId={tenantId} token={token} blocked={timeline.inconsistent||row.status==="closed"}/>:<div className="rounded-xl border bg-white p-3"><Link className="text-sm font-medium text-violet-700 underline" to={"/PurchaseOrders?view=manufacturing&request="+encodeURIComponent(row.id)}>Review materials in Purchasing</Link></div>}
     {mode==="production"?<BrandsProductionWorkspace row={row} data={data} timeline={timeline}/>:<div className="rounded-xl border bg-white p-3"><Link className="text-sm font-medium text-violet-700 underline" to={"/ManagedClients?view=manufacturing&section=production&request="+encodeURIComponent(row.id)}>Open production & quality brief</Link></div>}
+    {mode==="fulfilment"?<BrandsFulfilmentWorkspace row={row} data={data} timeline={timeline} tenantId={tenantId} token={token}/>:<div className="rounded-xl border bg-white p-3"><Link className="text-sm font-medium text-violet-700 underline" to={"/ManagedClients?view=manufacturing&section=fulfilment&request="+encodeURIComponent(row.id)}>Open fulfilment brief</Link></div>}
     <LifecycleTimeline timeline={timeline}/>
     <Panel title="Commercial & financial readiness">
       <Field name="Accepted revision" value={timeline.stages.find(s=>s.key==="quote")?.state==="confirmed"?"Recorded":"Not confirmed"}/>
