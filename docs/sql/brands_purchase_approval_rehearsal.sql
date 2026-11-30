@@ -1,0 +1,504 @@
+begin;
+-- REVIEW ONLY. Run solely inside a staging rollback transaction. No deploy.
+create table brands_private.rehearsal_activation_receipts(
+ request_id uuid primary key references brands_private.manufacturing_requests(id),
+ quote_id uuid not null unique references public.opps_quotes(id),invoice_id uuid not null unique references public.opps_invoices(id),
+ order_id uuid not null unique,tenant_id uuid not null,client_id uuid not null,actor_id uuid not null,accepted_revision_id uuid not null,ledger_snapshot jsonb not null,
+ phase text not null default 'creating' check(phase in ('creating','frozen'))
+);
+alter table brands_private.rehearsal_activation_receipts enable row level security;
+revoke all on brands_private.rehearsal_activation_receipts from public,anon,authenticated,service_role;
+create or replace function brands_private.guard_manufacturing_order()
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ if exists(select 1 from brands_private.manufacturing_quote_links l where l.quote_id=new.source_quote_id or l.quote_id=(select i.source_quote_id from public.opps_invoices i where i.id=new.source_invoice_id)) then
+ if tg_op<>'INSERT' or not exists(select 1 from brands_private.rehearsal_activation_receipts a where a.order_id=new.id and a.quote_id=new.source_quote_id and a.invoice_id=new.source_invoice_id and a.tenant_id=new.tenant_id and a.client_id=new.client_id and a.actor_id=auth.uid() and a.phase='creating' and new.status='confirmed' and new.is_test and new.excluded_from_reports and new.payment_status='reconciliation_required') then raise exception 'Brands manufacturing order release is not enabled' using errcode='42501';end if;
+ end if;return new;
+end $$;
+create or replace function brands_private.guard_manufacturing_invoice_order_link()
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ if tg_op='UPDATE' and exists(select 1 from brands_private.rehearsal_activation_receipts a where a.invoice_id=old.id and a.phase='frozen') and (new.source_order_id is distinct from old.source_order_id or new.source_quote_id is distinct from old.source_quote_id) then raise exception 'Frozen activation invoice relation' using errcode='42501';end if;
+ if new.source_order_id is not null and exists(select 1 from brands_private.manufacturing_quote_links l where l.quote_id=new.source_quote_id) then
+ if not exists(select 1 from brands_private.rehearsal_activation_receipts a join public.orders o on o.id=a.order_id and o.source_invoice_id=a.invoice_id and o.source_quote_id=a.quote_id and o.tenant_id=a.tenant_id and o.client_id=a.client_id where a.invoice_id=new.id and a.quote_id=new.source_quote_id and a.order_id=new.source_order_id and a.tenant_id=new.tenant_id and a.client_id=new.customer_id and a.actor_id=auth.uid() and a.phase='creating') then raise exception 'Brands manufacturing order release is not enabled' using errcode='42501';end if;
+ end if;return new;
+end $$;
+create function brands_private.rehearsal_freeze_activated_order()
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+declare a brands_private.rehearsal_activation_receipts;
+begin
+ select * into a from brands_private.rehearsal_activation_receipts where order_id=old.id;
+ if found then
+  if tg_op='UPDATE' and a.phase='creating' and a.actor_id=auth.uid() and (to_jsonb(new)-'current_tags'-'updated_at')=(to_jsonb(old)-'current_tags'-'updated_at') then return new;end if;
+  raise exception 'Manufacturing preparation hold' using errcode='42501';
+ end if;
+ if tg_op='DELETE' then return old;end if;return new;
+end $$;
+revoke all on function brands_private.rehearsal_freeze_activated_order() from public,anon,authenticated,service_role;
+create trigger aaa_brands_rehearsal_freeze before update or delete on public.orders for each row execute function brands_private.rehearsal_freeze_activated_order();
+create function public.rehearse_brands_controlled_activation(p_request_id uuid,p_expected_revision uuid)
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare r brands_private.manufacturing_requests; q public.opps_quotes; inv public.opps_invoices; o public.orders; report jsonb; item jsonb; component jsonb; products jsonb:='[]'; manifest jsonb:='[]'; lid text; oid uuid; ono text; unit_rate numeric; total numeric; mapped_total numeric; ledger_before jsonb; ledger_after jsonb; linked public.opps_invoices;
+begin
+ perform brands_private.require_preparation_reviewer();
+ if coalesce(public.current_user_app_role(),'') not in ('admin','finance_admin','finance','manager') then raise exception 'Finance access required' using errcode='42501';end if;
+ select mr.* into r from brands_private.manufacturing_requests mr join public.clients c on c.id=mr.client_id join public.tenants t on t.id=c.tenant_id and t.slug='joint-x' and t.status='active' where mr.id=p_request_id and public.can_access_tenant(t.id) for update of mr;
+ if not found then raise exception 'Request unavailable' using errcode='42501';end if;
+ select oq.* into q from brands_private.manufacturing_quote_links l join public.opps_quotes oq on oq.id=l.quote_id where l.request_id=r.id for update of oq;
+ if q.id is null or q.accepted_revision_id is distinct from p_expected_revision or p_expected_revision is null then raise exception 'Accepted revision changed' using errcode='40001';end if;
+ select * into inv from public.opps_invoices where id=q.converted_invoice_id and tenant_id=q.tenant_id and customer_id=q.customer_id and source_quote_id=q.id for update;
+ if not found then raise exception 'Invoice missing' using errcode='40001';end if;
+ if brands_private.manufacturing_financial_status(inv.id,inv.customer_id,inv.tenant_id)->>'financial_state' is distinct from 'manual_evidence_reviewed' then raise exception 'Independent manual settlement review required' using errcode='42501';end if;
+ if q.converted_order_id is not null then
+ select * into o from public.orders where id=q.converted_order_id and tenant_id=q.tenant_id and client_id=q.customer_id and source_quote_id=q.id and source_invoice_id=inv.id;
+ if not found or inv.source_order_id is distinct from o.id or o.source_metadata->>'brands_preparation_rehearsal' is distinct from 'true' or not exists(select 1 from brands_private.rehearsal_activation_receipts a where a.order_id=o.id and a.request_id=r.id and a.invoice_id=inv.id and a.quote_id=q.id and a.phase='frozen') then raise exception 'Existing order requires reconciliation' using errcode='40001';end if;
+ return jsonb_build_object('order_id',o.id,'replayed',true);
+ end if;
+ if r.source_kind is distinct from 'catalogue' or r.snapshot->'manufacturing'->'printIds' is distinct from '[]'::jsonb or r.snapshot->'manufacturing'->'addonIds' is distinct from '[]'::jsonb or r.snapshot->'request_selection'->'print_ids' is distinct from '[]'::jsonb or r.snapshot->'request_selection'->'addon_ids' is distinct from '[]'::jsonb then raise exception 'Explicit catalogue blank selection required' using errcode='22023';end if;
+ perform 1 from public.xlab_products where id=r.source_ref for share;
+ perform 1 from public.inventory_products ip join brands_private.manufacturing_variant_maps m on m.inventory_product_id=ip.id join brands_private.manufacturing_quote_config_bindings b on b.request_id=m.request_id and b.configuration_revision=m.configuration_revision and b.mapping_revision=m.mapping_revision where m.request_id=r.id for share of ip;
+ perform 1 from public.inventory_variants iv join brands_private.manufacturing_variant_maps m on exists(select 1 from jsonb_array_elements(m.mapping) x where x->>'variant_id'=iv.id::text) join brands_private.manufacturing_quote_config_bindings b on b.request_id=m.request_id and b.configuration_revision=m.configuration_revision and b.mapping_revision=m.mapping_revision where m.request_id=r.id order by iv.id for share of iv;
+ report:=public.admin_get_brands_order_preparation(r.id);
+ if report->>'preparation_checks_pass' is distinct from 'true' or report->>'scope' is distinct from 'blank_only' then raise exception 'Preparation incomplete' using errcode='40001';end if;
+ if jsonb_array_length(report->'commercial_lines')<>1 then raise exception 'Single blank line pilot only' using errcode='22023';end if;
+ item:=report->'commercial_lines'->0;unit_rate:=(item->>'rate')::numeric;total:=(report->>'accepted_total')::numeric;
+ if item->>'role'<>'product' or coalesce((item->>'tax_percentage')::numeric,0)<>0 or coalesce((item->>'discount')::numeric,0)<>0 or (item->>'quantity')::numeric<>r.quantity or unit_rate*r.quantity<>total or (item->>'item_total')::numeric<>total then raise exception 'Commercial arithmetic outside pilot' using errcode='22023';end if;
+ select coalesce(jsonb_agg(to_jsonb(p) order by p.id),'[]') into ledger_before from public.invoice_payments p where p.invoice_id=inv.id;
+ for component in select value from jsonb_array_elements(report->'proposed_components') loop
+ lid:=gen_random_uuid()::text;
+ products:=products||jsonb_build_array(jsonb_build_object('line_id',lid,'line_role','product','name',item->>'item_name','size',component->>'size','colour',component->>'colour','quantity',component->'quantity','price',unit_rate,'unit_price',unit_rate,'line_total',unit_rate*(component->>'quantity')::numeric,'production_scope','blank_only','source','quote','source_metadata',jsonb_build_object('quote_line_number',item->'line_number','inventory_variant_id',component->>'inventory_variant_id','sku',component->>'sku')));
+ manifest:=manifest||jsonb_build_array(component||jsonb_build_object('line_id',lid));
+ end loop;
+ select sum((x->>'line_total')::numeric) into mapped_total from jsonb_array_elements(products) x;
+ if mapped_total is distinct from total then raise exception 'Split total mismatch';end if;
+ oid:=gen_random_uuid();ono:='ORD-Q-'||upper(substr(replace(oid::text,'-',''),1,10));
+ insert into brands_private.rehearsal_activation_receipts(request_id,quote_id,invoice_id,order_id,tenant_id,client_id,actor_id,accepted_revision_id,ledger_snapshot) values(r.id,q.id,inv.id,oid,q.tenant_id,q.customer_id,auth.uid(),q.accepted_revision_id,ledger_before);
+ -- Deliberately NOT paid: the existing invoice ledger remains authoritative.
+ -- No new payment reference, no inventory_item_id (legacy stock movement path).
+ insert into public.orders(id,client_name,client_email,client_phone,client_id,tenant_id,order_number,status,pipeline_stage,priority,source,products,total_amount,deposit_paid,payment_status,print_type,production_detail_stage,production_hold_reason,source_quote_id,source_invoice_id,source_metadata,is_test,excluded_from_reports)
+ values(oid,q.customer_name,q.customer_email,q.customer_phone,q.customer_id,q.tenant_id,ono,'confirmed','received','normal','opps',products,total,0,'reconciliation_required','none','preflight','Rollback rehearsal: independently reviewed manual settlement; stock and release unresolved',q.id,inv.id,jsonb_build_object('brands_preparation_rehearsal',true,'accepted_revision_id',q.accepted_revision_id,'request_id',r.id),true,true);
+ for component in select value from jsonb_array_elements(manifest) loop
+ insert into public.order_line_component_snapshots(tenant_id,order_id,line_id,component_type,label,quantity_per_unit,inventory_product_id,resolved_inventory_variant_id,artwork_revision_ids,created_by,breakdown_role)
+ values(q.tenant_id,oid,component->>'line_id','blank_garment',component->>'sku',1,(component->>'inventory_product_id')::uuid,(component->>'inventory_variant_id')::uuid,'{}'::uuid[],auth.uid(),'base');
+ end loop;
+ linked:=public.link_invoice_to_order_relational(inv.id,oid,null);
+ if linked.source_order_id is distinct from oid then raise exception 'Invoice link failed';end if;
+ update public.opps_quotes set status='converted',converted_order_id=oid,updated_at=now(),updated_by=auth.uid() where id=q.id;
+ insert into public.opps_quote_events(quote_id,tenant_id,revision_id,event_type,actor_kind,actor_user_id,metadata) values(q.id,q.tenant_id,q.accepted_revision_id,'converted','staff',auth.uid(),jsonb_build_object('order_id',oid,'order_number',ono,'invoice_link_status','linked','rehearsal',true));
+ select coalesce(jsonb_agg(to_jsonb(p) order by p.id),'[]') into ledger_after from public.invoice_payments p where p.invoice_id=inv.id;
+ if ledger_before is distinct from ledger_after then raise exception 'Ledger mutated';end if;
+ if brands_private.manufacturing_financial_status(inv.id,inv.customer_id,inv.tenant_id)->>'financial_state' is distinct from 'manual_evidence_reviewed' then raise exception 'Linked financial status changed';end if;
+ update brands_private.rehearsal_activation_receipts set phase='frozen' where order_id=oid;
+ return jsonb_build_object('order_id',oid,'replayed',false,'release_enabled',false);
+end $$;
+revoke all on function public.rehearse_brands_controlled_activation(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.rehearse_brands_controlled_activation(uuid,uuid) to authenticated;
+
+
+do $fixture$
+declare u uuid; c uuid; t uuid; staff uuid; rid uuid; stamp timestamptz;
+begin
+ select cl.xlab_auth_user_id,cl.id,cl.tenant_id into u,c,t from public.clients cl join public.tenants jt on jt.id=cl.tenant_id and jt.slug='joint-x' join auth.users a on a.id=cl.xlab_auth_user_id where cl.portal_enabled and a.email_confirmed_at is not null and not coalesce(a.is_anonymous,false) and not exists(select 1 from public.users x where x.auth_user_id=a.id and x.is_active is true) limit 1;
+ select a.id into staff from auth.users a join public.users x on x.auth_user_id=a.id and x.is_active and x.role in ('admin','manager','finance_admin','finance') join public.tenant_memberships m on m.auth_user_id=a.id and m.tenant_id=t and m.status='active' and m.tenant_role in ('owner','admin','manager') where a.email_confirmed_at is not null and not coalesce(a.is_anonymous,false) limit 1;
+ if u is null or staff is null then raise exception 'fixtures unavailable';end if;
+ insert into brands_private.manufacturing_requests(client_id,product_key,request_key,quantity,notes,snapshot,status,source_kind) values(c,'custom',gen_random_uuid(),10,'fixture',jsonb_build_object('product_name','Quote rehearsal','source_kind','custom'),'reviewing','custom') returning id,updated_at into rid,stamp;
+ perform set_config('brands.test.customer',u::text,true);perform set_config('brands.test.rid',rid::text,true);perform set_config('brands.test.stamp',stamp::text,true);perform set_config('brands.test.staff',staff::text,true);perform set_config('request.jwt.claim.sub',u::text,true);
+end $fixture$;
+
+
+do $inventory_fixture$
+declare c uuid;t uuid;cat uuid;stamp timestamptz;rid uuid;iv public.inventory_variants;iv2 public.inventory_variants;
+begin
+ select client_id into c from brands_private.manufacturing_requests where id=current_setting('brands.test.rid')::uuid;
+ select tenant_id into t from public.clients where id=c;
+ select v.* into iv from public.inventory_variants v join public.inventory_products p on p.id=v.inventory_product_id and p.tenant_id=t and p.is_active where v.tenant_id=t and v.is_active limit 1;
+ if iv.id is null then raise exception 'inventory fixture unavailable';end if;
+ select * into iv2 from public.inventory_variants where tenant_id=t and inventory_product_id=iv.inventory_product_id and is_active and (lower(size_name),lower(colour_name))<>(lower(iv.size_name),lower(iv.colour_name)) order by id limit 1;
+ if iv2.id is null then raise exception 'second distinct variant unavailable';end if;
+ insert into public.xlab_products(name,category,is_active,show_in_xlab_shop) values('Mapping rehearsal blank','t-shirts',true,true) returning id,updated_at into cat,stamp;
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.customer'),true);
+ rid:=(public.submit_my_brands_direct_manufacturing_request('catalogue',cat,stamp,gen_random_uuid(),10,null,'','fixture','{}'::uuid[],'{}'::uuid[])->>'id')::uuid;
+ update brands_private.manufacturing_requests set status='reviewing' where id=rid returning updated_at into stamp;
+ perform set_config('brands.test.map_rid',rid::text,true);perform set_config('brands.test.map_stamp',stamp::text,true);perform set_config('brands.test.iv',iv.id::text,true);perform set_config('brands.test.ip',iv.inventory_product_id::text,true);perform set_config('brands.test.iv2',iv2.id::text,true);perform set_config('brands.test.rows',jsonb_build_array(jsonb_build_object('size',iv.size_name,'colour',iv.colour_name,'quantity',4),jsonb_build_object('size',iv2.size_name,'colour',iv2.colour_name,'quantity',6))::text,true);
+end $inventory_fixture$;
+set local role authenticated;
+do $test$
+declare rid uuid:=current_setting('brands.test.map_rid')::uuid; stamp timestamptz:=current_setting('brands.test.map_stamp')::timestamptz; iv uuid:=current_setting('brands.test.iv')::uuid; iv2 uuid:=current_setting('brands.test.iv2')::uuid; ip uuid:=current_setting('brands.test.ip')::uuid; rows jsonb:=current_setting('brands.test.rows')::jsonb; d jsonb; q uuid; inv uuid; key text:=gen_random_uuid()::text;
+begin
+ begin perform public.admin_get_brands_inventory_mapping(rid);raise exception 'merchant read';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ perform public.admin_save_brands_manufacturing_configuration(rid,0,'blank_only',jsonb_build_array(jsonb_build_object('size','Unmatched fixture size','colour',rows->0->>'colour','quantity',10)),'');
+ begin perform public.admin_save_brands_inventory_mapping(rid,1,0,ip,array[iv],'Reviewed product equivalence');raise exception 'size mismatch accepted';exception when invalid_parameter_value then null;end;
+ perform public.admin_save_brands_manufacturing_configuration(rid,1,'blank_only',rows,'');
+ begin perform public.admin_save_brands_inventory_mapping(rid,1,0,ip,array[iv],'Reviewed product equivalence');raise exception 'old config accepted';exception when serialization_failure then null;end;
+ d:=public.admin_save_brands_inventory_mapping(rid,2,0,ip,array[iv,iv2],'Reviewed product equivalence');
+ if d->>'mapping_current'<>'true' or d->>'mapping_revision'<>'1' or d->'mapping'->0->>'variant_id'<>iv::text then raise exception 'mapping failure %',d;end if;
+ d:=public.admin_create_brands_manufacturing_quote(rid,stamp,12000,0,0,0,0,current_date+14,'Fixture');q:=(d->>'quote_id')::uuid;
+ d:=public.admin_get_brands_inventory_mapping(rid);
+ if d->'binding'->>'configuration_revision'<>'2' or d->'binding'->>'mapping_revision'<>'1' or d->>'locked'<>'true' then raise exception 'binding missing';end if;
+ begin perform public.admin_save_brands_inventory_mapping(rid,2,1,ip,array[iv],'Reviewed product equivalence');raise exception 'quoted mapping changed';exception when serialization_failure then null;end;
+ perform public.mark_quote_sent(q);
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.customer'),true);
+ if not exists(select 1 from jsonb_array_elements(public.get_my_brands_manufacturing_quotes()) x where x->>'quote_id'=q::text and x->'document'->'items'->0->>'item_description' like 'Scope: blank only%') then raise exception 'customer scope missing';end if;
+ perform public.respond_my_brands_manufacturing_quote(q,1,'accept','Fixture','');
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ d:=public.admin_get_brands_inventory_mapping(rid);
+ if d->'binding'->>'accepted_revision_matches'<>'true' or d->>'release_enabled'<>'false' then raise exception 'accepted binding';end if;
+ d:=public.admin_get_brands_order_preparation(rid);
+ if d->>'preparation_checks_pass'<>'false' or not (d->'blockers' ? 'INVOICE_OR_LEDGER_NOT_RECONCILED') then raise exception 'unpaid preparation passed';end if;
+ d:=public.admin_create_brands_manufacturing_invoice(rid,(d->>'accepted_revision_id')::uuid);inv:=(d->>'invoice_id')::uuid;
+ perform public.issue_invoice(inv,now()+interval '14 days');
+ d:=public.record_manual_invoice_payment(inv,1200,'PREP-'||key,now(),'eft','Rollback only',key);perform set_config('brands.test.payment_id',d->>'payment_id',true);
+ d:=public.admin_get_brands_order_preparation(rid);
+ if d->>'preparation_checks_pass'<>'true' or d->>'release_enabled'<>'false' or d->>'payment_provenance_verified'<>'false' or d->>'stock_reserved'<>'false' or d->>'order_created'<>'false' or d->'proposed_components'->0->>'inventory_variant_id'<>iv::text or d->'proposed_components'->0->>'component_type'<>'blank_garment' or (d->>'accepted_total')::numeric<>1200 or d->>'ledger_entry_count'<>'1' then raise exception 'paid manifest mismatch %',d;end if;
+ begin perform public.convert_quote_to_order(q);raise exception 'order released';exception when insufficient_privilege then null;end;
+ perform set_config('brands.test.order_quote',q::text,true);perform set_config('brands.test.order_invoice',inv::text,true);perform set_config('brands.test.order_revision',d->>'accepted_revision_id',true);
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.customer'),true);
+ begin perform public.admin_get_brands_order_preparation(rid);raise exception 'merchant manifest';exception when insufficient_privilege then null;end;
+
+end $test$;
+reset role;
+
+
+do $second$
+declare u uuid;t uuid;
+begin
+ select c.tenant_id into t from public.clients c join brands_private.manufacturing_requests r on r.client_id=c.id where r.id=current_setting('brands.test.map_rid')::uuid;
+ select a.id into u from auth.users a join public.users x on x.auth_user_id=a.id and x.is_active and x.role in ('admin','manager','finance_admin','finance') join public.tenant_memberships m on m.auth_user_id=a.id and m.tenant_id=t and m.status='active' and m.tenant_role in ('owner','admin','manager') where a.email_confirmed_at is not null and not coalesce(a.is_anonymous,false) and a.id<>current_setting('brands.test.staff')::uuid limit 1;
+ if u is null then raise exception 'Second reviewer unavailable';end if;perform set_config('brands.test.second',u::text,true);
+end $second$;
+set local role authenticated;
+do $activate$
+declare rid uuid:=current_setting('brands.test.map_rid')::uuid;rev uuid:=current_setting('brands.test.order_revision')::uuid;i uuid:=current_setting('brands.test.order_invoice')::uuid;d jsonb;o uuid;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ begin perform public.rehearse_brands_controlled_activation(rid,rev);raise exception 'Unreviewed activation';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.second'),true);
+ d:=public.admin_review_brands_payment_evidence(rid,current_setting('brands.test.payment_id')::uuid,0,'manual_evidence_reviewed','Fixture bank entry','Independent rollback check');
+ if d->>'manual_review_complete' is distinct from 'true' then raise exception 'Manual review failed';end if;
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.customer'),true);
+ begin perform public.rehearse_brands_controlled_activation(rid,rev);raise exception 'Customer activation';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ d:=public.rehearse_brands_controlled_activation(rid,rev);o:=(d->>'order_id')::uuid;
+ if o is null or d->>'release_enabled' is distinct from 'false' or public.rehearse_brands_controlled_activation(rid,rev)->>'order_id' is distinct from o::text then raise exception 'Activation replay';end if;
+ perform set_config('brands.test.created_order',o::text,true);
+end $activate$;
+reset role;
+do $assert$
+declare o uuid:=current_setting('brands.test.created_order')::uuid;i uuid:=current_setting('brands.test.order_invoice')::uuid;
+begin
+ if not exists(select 1 from brands_private.rehearsal_activation_receipts where order_id=o and phase='frozen') or not exists(select 1 from public.orders where id=o and status='confirmed' and payment_status='reconciliation_required' and total_amount=1200 and is_test and excluded_from_reports) or (select count(*) from public.order_line_component_snapshots where order_id=o and component_type='blank_garment' and cardinality(artwork_revision_ids)=0)<>2 or (select count(*) from public.invoice_payments where invoice_id=i)<>1 or exists(select 1 from public.inventory_variant_reservations where order_id=o) or exists(select 1 from public.inventory_movements where related_order_id=o) then raise exception 'Activation invariants';end if;
+ begin update public.orders set status='in_production' where id=o;raise exception 'Production release';exception when insufficient_privilege then null;end;
+ begin update public.orders set source_quote_id=null,source_invoice_id=null where id=o;raise exception 'Unlink';exception when insufficient_privilege then null;end;
+ begin update public.opps_invoices set source_order_id=null where id=i;raise exception 'Invoice unlink';exception when insufficient_privilege then null;end;
+ begin delete from public.orders where id=o;raise exception 'Delete';exception when insufficient_privilege then null;end;
+end $assert$;
+set local role anon;
+do $anon$ begin begin perform public.rehearse_brands_controlled_activation(null,null);raise exception 'anon activation';exception when insufficient_privilege then null;end;end $anon$;
+reset role;
+
+do $unknown$ declare d jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ d:=public.admin_get_brands_stock_preparation(current_setting('brands.test.map_rid')::uuid);
+ if jsonb_array_length(d->'rows')<>2 or d->>'verified_stock_coverage'<>'false' or exists(select 1 from jsonb_array_elements(d->'rows') x where x->>'status'<>'stock_unverified' or x->>'shortage_qty' is not null) then raise exception 'Unknown stock %',d;end if;
+end $unknown$;
+update public.inventory_variants set on_hand_qty=3,balance_verified_at=now() where id=current_setting('brands.test.iv')::uuid;
+update public.inventory_variants set on_hand_qty=10,balance_verified_at=now() where id=current_setting('brands.test.iv2')::uuid;
+set local role authenticated;
+do $short$
+declare d jsonb;x jsonb;y jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ d:=public.admin_get_brands_stock_preparation(current_setting('brands.test.map_rid')::uuid);
+ select value into x from jsonb_array_elements(d->'rows') where value->>'variant_id'=current_setting('brands.test.iv');
+ select value into y from jsonb_array_elements(d->'rows') where value->>'variant_id'=current_setting('brands.test.iv2');
+ if x->>'status' is distinct from 'purchase_review' or (x->>'shortage_qty')::numeric is distinct from 1::numeric or y->>'status' is distinct from 'stock_available' or d->>'all_reserved'<>'false' or d->>'release_enabled'<>'false' then raise exception 'Shortage %',d;end if;
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.customer'),true);
+ begin perform public.admin_get_brands_stock_preparation(current_setting('brands.test.map_rid')::uuid);raise exception 'Customer stock read';exception when insufficient_privilege then null;end;
+end $short$;
+reset role;
+update public.inventory_variants set on_hand_qty=4,balance_verified_at=now() where id=current_setting('brands.test.iv')::uuid;
+do $enough$ declare d jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ d:=public.admin_get_brands_stock_preparation(current_setting('brands.test.map_rid')::uuid);
+ if d->>'verified_stock_coverage' is distinct from 'true' or d->>'all_reserved' is distinct from 'false' then raise exception 'Coverage %',d;end if;
+end $enough$;
+update public.inventory_variants set balance_verified_at=now()-interval '25 hours' where id=current_setting('brands.test.iv')::uuid;
+do $stale$ declare d jsonb;
+begin
+ d:=public.admin_get_brands_stock_preparation(current_setting('brands.test.map_rid')::uuid);
+ if d->>'verified_stock_coverage'<>'false' or not exists(select 1 from jsonb_array_elements(d->'rows') x where x->>'status'='stock_count_stale' and x->>'shortage_qty' is null) then raise exception 'Stale count %',d;end if;
+ if exists(select 1 from public.inventory_variant_reservations where order_id=current_setting('brands.test.created_order')::uuid) or exists(select 1 from public.purchase_orders where linked_order_id=current_setting('brands.test.created_order')::uuid) or exists(select 1 from public.inventory_movements where related_order_id=current_setting('brands.test.created_order')::uuid) then raise exception 'Unexpected writes';end if;
+end $stale$;
+set local role anon;
+do $anonstock$ begin begin perform public.admin_get_brands_stock_preparation(null);raise exception 'Anon stock';exception when insufficient_privilege then null;end;end $anonstock$;
+reset role;
+
+-- REVIEW ONLY. Run inside BEGIN/ROLLBACK with the controlled activation fixture.
+-- Single order, one supplier, exact mappings, confirmed unit prices, no extra tax/freight.
+-- A draft does not authorize supplier dispatch, spending, goods receipt or production.
+create table brands_private.rehearsal_purchase_receipts(
+ order_id uuid primary key references public.orders(id),
+ request_id uuid not null unique references brands_private.manufacturing_requests(id),
+ po_id uuid not null unique, tenant_id uuid not null, supplier_id uuid not null,
+ actor_id uuid not null, selection jsonb not null, quote_reference text not null,
+ items jsonb not null, subtotal numeric(14,2) not null,
+ phase text not null default 'creating' check(phase in ('creating','frozen'))
+);
+alter table brands_private.rehearsal_purchase_receipts enable row level security;
+revoke all on brands_private.rehearsal_purchase_receipts from public,anon,authenticated,service_role;
+create function brands_private.rehearsal_purchase_hold()
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ if tg_op<>'INSERT' then
+  if exists(select 1 from brands_private.rehearsal_purchase_receipts r where r.po_id=old.id or r.order_id=old.linked_order_id) then raise exception 'Brands draft purchase held' using errcode='42501';end if;
+  if tg_op='DELETE' then return old;end if;
+ end if;
+ if exists(select 1 from brands_private.rehearsal_activation_receipts a where a.order_id=new.linked_order_id) then
+ if tg_op<>'INSERT' or not exists(select 1 from brands_private.rehearsal_purchase_receipts r where r.po_id=new.id and r.order_id=new.linked_order_id and r.tenant_id=new.tenant_id and r.supplier_id=new.supplier_id and r.actor_id=auth.uid() and r.phase='creating' and new.status='draft' and new.items=r.items and new.subtotal=r.subtotal and new.total=r.subtotal and new.total_amount=r.subtotal and new.tax=0 and not new.is_archived and new.received_date is null) then raise exception 'Brands purchase draft authority required' using errcode='42501';end if;
+ end if;
+ return new;
+end $$;
+revoke all on function brands_private.rehearsal_purchase_hold() from public,anon,authenticated,service_role;
+create trigger brands_rehearsal_purchase_hold before insert or update or delete on public.purchase_orders for each row execute function brands_private.rehearsal_purchase_hold();
+create function public.rehearse_brands_draft_purchase(p_request_id uuid,p_order_id uuid,p_supplier_id uuid,p_choices jsonb,p_quote_reference text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare a brands_private.rehearsal_activation_receipts; prior brands_private.rehearsal_purchase_receipts; o public.orders; i public.opps_invoices; su public.suppliers; sv public.inventory_supplier_variants; sp public.inventory_supplier_products; d jsonb; x jsonb; choice jsonb; items jsonb:='[]'; count_short int:=0; total numeric:=0; qty numeric; cents numeric; pid uuid; po public.purchase_orders; normalized jsonb; ledger jsonb;
+begin
+ perform brands_private.require_preparation_reviewer();
+ if coalesce(public.current_user_app_role(),'') not in ('admin','finance_admin','finance','manager') then raise exception 'Finance access required' using errcode='42501';end if;
+ perform public.admin_get_brands_stock_preparation(p_request_id);
+ if p_supplier_id is null or jsonb_typeof(p_choices) is distinct from 'array' or jsonb_array_length(p_choices) not between 1 and 100 or char_length(btrim(coalesce(p_quote_reference,''))) not between 8 and 160 then raise exception 'Invalid supplier confirmation' using errcode='22023';end if;
+ if exists(select 1 from jsonb_array_elements(p_choices) j where jsonb_typeof(j) is distinct from 'object' or not (j ?& array['variant_id','supplier_variant_id','unit_cost_cents','quantity']) or (select count(*) from jsonb_object_keys(j))<>4) then raise exception 'Invalid choices' using errcode='22023';end if;
+ select jsonb_agg(j order by j->>'variant_id') into normalized from jsonb_array_elements(p_choices) j;
+ select * into a from brands_private.rehearsal_activation_receipts where request_id=p_request_id and order_id=p_order_id and phase='frozen' and public.can_access_tenant(tenant_id) for update;
+ if not found then raise exception 'Activation unavailable' using errcode='42501';end if;
+ select * into i from public.opps_invoices where id=a.invoice_id and tenant_id=a.tenant_id and customer_id=a.client_id and source_order_id=a.order_id for update;
+ select * into o from public.orders where id=a.order_id and tenant_id=a.tenant_id and client_id=a.client_id and source_invoice_id=a.invoice_id and source_quote_id=a.quote_id and status='confirmed' and is_test and excluded_from_reports for update;
+ if i.id is null or o.id is null or brands_private.manufacturing_financial_status(i.id,i.customer_id,i.tenant_id)->>'financial_state' is distinct from 'manual_evidence_reviewed' then raise exception 'Financial or order review' using errcode='42501';end if;
+ select coalesce(jsonb_agg(to_jsonb(p) order by p.id),'[]') into ledger from public.invoice_payments p where p.invoice_id=i.id;
+ if ledger is distinct from a.ledger_snapshot then raise exception 'Ledger changed' using errcode='40001';end if;
+ select * into prior from brands_private.rehearsal_purchase_receipts where order_id=o.id for update;
+ if found then
+ select z.* into po from public.purchase_orders z where z.id=prior.po_id and z.linked_order_id=o.id and z.tenant_id=o.tenant_id and z.supplier_id=p_supplier_id and z.status='draft' and not z.is_archived and z.items=prior.items and z.total=prior.subtotal;
+ if po.id is null or prior.selection is distinct from normalized or prior.quote_reference is distinct from btrim(p_quote_reference) then raise exception 'Existing draft requires review' using errcode='40001';end if;
+ return jsonb_build_object('purchase_order_id',po.id,'po_number',po.po_number,'replayed',true,'approval_enabled',false);
+ end if;
+ if exists(select 1 from public.purchase_orders where linked_order_id=o.id) or o.linked_po_id is not null then raise exception 'Existing purchasing relationship requires review' using errcode='40001';end if;
+ select * into su from public.suppliers where id=p_supplier_id and tenant_id=o.tenant_id and not coalesce(is_archived,false) for share;
+ if not found then raise exception 'Supplier unavailable' using errcode='22023';end if;
+ perform 1 from public.inventory_variants v join public.order_line_component_snapshots snap on snap.resolved_inventory_variant_id=v.id and snap.tenant_id=v.tenant_id where snap.order_id=o.id and snap.tenant_id=o.tenant_id and snap.is_current order by v.id for update of v;
+ d:=public.admin_get_brands_stock_preparation(p_request_id);
+ if d->>'order_id' is distinct from o.id::text or jsonb_array_length(d->'blockers')<>0 or exists(select 1 from jsonb_array_elements(d->'rows') j where j->>'status' not in ('purchase_review','stock_available','reserved') or j->>'shortage_qty' is null) then raise exception 'STOCK_REVIEW_REQUIRED' using errcode='23514';end if;
+ for x in select value from jsonb_array_elements(d->'rows') where value->>'status'='purchase_review' order by value->>'variant_id' loop
+ count_short:=count_short+1;
+ if (select count(*) from jsonb_array_elements(normalized) j where j->>'variant_id'=x->>'variant_id')<>1 then raise exception 'Exactly one choice per shortage' using errcode='22023';end if;
+ select value into choice from jsonb_array_elements(normalized) where value->>'variant_id'=x->>'variant_id';
+ qty:=(x->>'shortage_qty')::numeric;cents:=(choice->>'unit_cost_cents')::numeric;
+ if qty<=0 or qty<>trunc(qty) or (choice->>'quantity')::numeric is distinct from qty or cents is null or cents<=0 or cents<>trunc(cents) or cents>=100000000 then raise exception 'Shortage or price changed' using errcode='40001';end if;
+ select s.* into sv from public.inventory_supplier_variants s join public.inventory_supplier_products p on p.id=s.inventory_supplier_product_id and p.tenant_id=s.tenant_id join public.inventory_variants v on v.id=s.inventory_variant_id and v.tenant_id=s.tenant_id and v.inventory_product_id=p.inventory_product_id where s.id=(choice->>'supplier_variant_id')::uuid and s.inventory_variant_id=(x->>'variant_id')::uuid and s.tenant_id=o.tenant_id and s.is_active and p.is_active and p.supplier_id=su.id and p.compatibility_status='exact' and p.approved_by is not null and p.approved_at is not null and s.currency_code='ZAR' for share of s,p;
+ if not found or sv.unit_cost*100 is distinct from cents then raise exception 'Exact mapping or recorded cost changed' using errcode='40001';end if;
+ select * into sp from public.inventory_supplier_products where id=sv.inventory_supplier_product_id;
+ items:=items||jsonb_build_array(jsonb_build_object('name',sp.official_product_name||' · '||sv.official_colour_name||' / '||sv.official_size_name,'quantity',qty,'unit','units','unit_price',cents/100,'total',qty*cents/100,'inventory_variant_id',sv.inventory_variant_id,'supplier_variant_id',sv.id,'supplier_variant_version',sv.version,'supplier_product_version',sp.version,'supplier_sku',sv.supplier_sku,'source_order_id',o.id,'source_request_id',p_request_id,'currency','ZAR'));
+ total:=total+qty*cents/100;
+ end loop;
+ if count_short=0 or count_short<>jsonb_array_length(normalized) or total<=0 then raise exception 'Exact shortages required' using errcode='22023';end if;
+ pid:=gen_random_uuid();
+ insert into brands_private.rehearsal_purchase_receipts(order_id,request_id,po_id,tenant_id,supplier_id,actor_id,selection,quote_reference,items,subtotal) values(o.id,p_request_id,pid,o.tenant_id,su.id,auth.uid(),normalized,btrim(p_quote_reference),items,total);
+ insert into public.purchase_orders(id,po_number,tenant_id,supplier_id,supplier_ids,supplier_name,linked_order_id,items,subtotal,tax,total,total_amount,status,notes)
+ values(pid,'PO-BR-TEST-'||upper(substr(replace(pid::text,'-',''),1,12)),o.tenant_id,su.id,array[su.id],su.name,o.id,items,total,0,total,total,'draft','Rollback only. Confirmed quote: '||btrim(p_quote_reference)||'. No additional tax or delivery in pilot.') returning * into po;
+ update brands_private.rehearsal_purchase_receipts set phase='frozen' where po_id=pid;
+ return jsonb_build_object('purchase_order_id',pid,'po_number',po.po_number,'subtotal',total,'replayed',false,'approval_enabled',false,'release_enabled',false);
+end $$;
+revoke all on function public.rehearse_brands_draft_purchase(uuid,uuid,uuid,jsonb,text) from public,anon,authenticated,service_role;
+grant execute on function public.rehearse_brands_draft_purchase(uuid,uuid,uuid,jsonb,text) to authenticated;
+
+update public.inventory_variants set on_hand_qty=3,balance_verified_at=now() where id=current_setting('brands.test.iv')::uuid;
+update public.inventory_variants set on_hand_qty=10,balance_verified_at=now() where id=current_setting('brands.test.iv2')::uuid;
+do $supplier$
+declare o public.orders;v public.inventory_variants;sup uuid;sp uuid;sv uuid;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ select * into o from public.orders where id=current_setting('brands.test.created_order')::uuid;
+ select * into v from public.inventory_variants where id=current_setting('brands.test.iv')::uuid;
+ insert into public.suppliers(tenant_id,name,type) values(o.tenant_id,'Brands rollback supplier','blanks') returning id into sup;
+ insert into public.inventory_supplier_products(tenant_id,inventory_product_id,supplier_id,official_product_name,compatibility_status,approved_by,approved_at) values(o.tenant_id,v.inventory_product_id,sup,'Rollback exact blank','exact',auth.uid(),now()) returning id into sp;
+ insert into public.inventory_supplier_variants(tenant_id,inventory_supplier_product_id,inventory_variant_id,supplier_sku,official_colour_name,official_size_name,unit_cost) values(o.tenant_id,sp,v.id,'BR-ROLLBACK-SKU',v.colour_name,v.size_name,105) returning id into sv;
+ perform set_config('brands.test.purchase_supplier',sup::text,true);perform set_config('brands.test.purchase_choice',jsonb_build_array(jsonb_build_object('variant_id',v.id,'supplier_variant_id',sv,'unit_cost_cents',10500,'quantity',1))::text,true);
+end $supplier$;
+set local role authenticated;
+do $purchase$
+declare rid uuid:=current_setting('brands.test.map_rid')::uuid;o uuid:=current_setting('brands.test.created_order')::uuid;su uuid:=current_setting('brands.test.purchase_supplier')::uuid;c jsonb:=current_setting('brands.test.purchase_choice')::jsonb;d jsonb;pid uuid;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.customer'),true);
+ begin perform public.rehearse_brands_draft_purchase(rid,o,su,c,'Fixture confirmed quote');raise exception 'customer purchase';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ begin perform public.rehearse_brands_draft_purchase(rid,o,su,jsonb_set(c,'{0,quantity}','2'),'Fixture confirmed quote');raise exception 'excess quantity';exception when serialization_failure then null;end;
+ begin perform public.rehearse_brands_draft_purchase(rid,o,su,jsonb_set(c,'{0,unit_cost_cents}','10600'),'Fixture confirmed quote');raise exception 'changed cost';exception when serialization_failure then null;end;
+ d:=public.rehearse_brands_draft_purchase(rid,o,su,c,'Fixture confirmed quote');pid:=(d->>'purchase_order_id')::uuid;
+ if pid is null or (d->>'subtotal')::numeric is distinct from 105::numeric or d->>'approval_enabled' is distinct from 'false' then raise exception 'Draft result %',d;end if;
+ d:=public.rehearse_brands_draft_purchase(rid,o,su,c,'Fixture confirmed quote');
+ if d->>'purchase_order_id' is distinct from pid::text or d->>'replayed' is distinct from 'true' then raise exception 'Draft replay';end if;
+ perform set_config('brands.test.purchase_id',pid::text,true);
+end $purchase$;
+reset role;
+do $assert_po$
+declare p uuid:=current_setting('brands.test.purchase_id')::uuid;o uuid:=current_setting('brands.test.created_order')::uuid;
+begin
+ if (select count(*) from public.purchase_orders where linked_order_id=o)<>1 or not exists(select 1 from public.purchase_orders where id=p and status='draft' and total_amount=105 and jsonb_array_length(items)=1 and items->0->>'quantity'='1') or exists(select 1 from public.inventory_variant_reservations where order_id=o) or exists(select 1 from public.inventory_movements where related_order_id=o) then raise exception 'Purchasing invariant';end if;
+ begin update public.purchase_orders set status='approved' where id=p;raise exception 'approval bypass';exception when insufficient_privilege then null;end;
+ begin update public.purchase_orders set status='received' where id=p;raise exception 'receiving bypass';exception when insufficient_privilege then null;end;
+ begin delete from public.purchase_orders where id=p;raise exception 'delete bypass';exception when insufficient_privilege then null;end;
+end $assert_po$;
+set local role anon;
+do $anon_po$ begin begin perform public.rehearse_brands_draft_purchase(null,null,null,null,null);raise exception 'anon purchase';exception when insufficient_privilege then null;end;end $anon_po$;
+reset role;
+
+-- REVIEW ONLY. Apply after brands_purchase_draft_REVIEW_ONLY.sql inside BEGIN/ROLLBACK.
+-- Approval is independent; no supplier dispatch, payment, receipt or production release.
+create table brands_private.rehearsal_purchase_approvals(
+ po_id uuid primary key references public.purchase_orders(id),
+ order_id uuid not null unique references public.orders(id),
+ tenant_id uuid not null, approver_id uuid not null,
+ draft_actor_id uuid not null check(approver_id<>draft_actor_id),
+ quote_reference text not null, approved_total numeric(14,2) not null check(approved_total>0),
+ items jsonb not null, reason text not null, approved_at timestamptz not null default clock_timestamp(),
+ phase text not null check(phase in ('authorizing','frozen'))
+);
+alter table brands_private.rehearsal_purchase_approvals enable row level security;
+revoke all on brands_private.rehearsal_purchase_approvals from public,anon,authenticated,service_role;
+
+-- Preserve the original hold on every operation except one exact authorized status transition.
+create or replace function brands_private.rehearsal_purchase_hold()
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ if tg_op<>'INSERT' then
+  if exists(select 1 from brands_private.rehearsal_purchase_receipts r where r.po_id=old.id or r.order_id=old.linked_order_id) then
+   if tg_op='UPDATE' and old.status='draft' and new.status='approved'
+    and (to_jsonb(new)-'status'-'updated_at')=(to_jsonb(old)-'status'-'updated_at')
+    and exists(select 1 from brands_private.rehearsal_purchase_approvals ap
+      join brands_private.rehearsal_purchase_receipts r on r.po_id=ap.po_id
+      where ap.po_id=old.id and ap.order_id=old.linked_order_id and ap.tenant_id=old.tenant_id
+      and ap.approver_id=auth.uid() and ap.draft_actor_id=r.actor_id and ap.phase='authorizing'
+      and r.phase='frozen' and ap.items=old.items and ap.approved_total=old.total
+      and ap.quote_reference=r.quote_reference) then return new;end if;
+   raise exception 'Brands purchase held' using errcode='42501';
+  end if;
+  if tg_op='DELETE' then return old;end if;
+ end if;
+ if exists(select 1 from brands_private.rehearsal_activation_receipts a where a.order_id=new.linked_order_id) then
+  if tg_op<>'INSERT' or not exists(select 1 from brands_private.rehearsal_purchase_receipts r where r.po_id=new.id and r.order_id=new.linked_order_id and r.tenant_id=new.tenant_id and r.supplier_id=new.supplier_id and r.actor_id=auth.uid() and r.phase='creating' and new.status='draft' and new.items=r.items and new.subtotal=r.subtotal and new.total=r.subtotal and new.total_amount=r.subtotal and new.tax=0 and not new.is_archived and new.received_date is null) then raise exception 'Brands purchase draft authority required' using errcode='42501';end if;
+ end if;
+ return new;
+end $$;
+
+create function public.rehearse_brands_approve_purchase(p_request_id uuid,p_order_id uuid,p_po_id uuid,p_expected_total numeric,p_quote_reference text,p_reason text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare a brands_private.rehearsal_activation_receipts; r brands_private.rehearsal_purchase_receipts; ap brands_private.rehearsal_purchase_approvals; o public.orders; i public.opps_invoices; po public.purchase_orders; su public.suppliers; sv public.inventory_supplier_variants; sp public.inventory_supplier_products; d jsonb; item jsonb; ledger jsonb; n int;
+begin
+ perform brands_private.require_preparation_reviewer();
+ if coalesce(public.current_user_app_role(),'') not in ('admin','finance_admin','finance','manager') then raise exception 'Finance approval required' using errcode='42501';end if;
+ if p_po_id is null or p_expected_total is null or p_expected_total<=0 or char_length(btrim(coalesce(p_quote_reference,''))) not between 8 and 160 or char_length(btrim(coalesce(p_reason,''))) not between 8 and 500 then raise exception 'Invalid approval confirmation' using errcode='22023';end if;
+ select * into a from brands_private.rehearsal_activation_receipts where request_id=p_request_id and order_id=p_order_id and phase='frozen' and public.can_access_tenant(tenant_id) for update;
+ if not found then raise exception 'Activation unavailable' using errcode='42501';end if;
+ if not exists(select 1 from public.tenant_memberships m where m.auth_user_id=auth.uid() and m.tenant_id=a.tenant_id and m.status='active' and m.tenant_role in ('owner','admin','manager')) then raise exception 'Tenant approval required' using errcode='42501';end if;
+ select * into i from public.opps_invoices where id=a.invoice_id and tenant_id=a.tenant_id and customer_id=a.client_id and source_order_id=a.order_id for update;
+ select * into o from public.orders where id=a.order_id and tenant_id=a.tenant_id and client_id=a.client_id and source_invoice_id=a.invoice_id and source_quote_id=a.quote_id and status='confirmed' and is_test and excluded_from_reports for update;
+ if i.id is null or o.id is null or brands_private.manufacturing_financial_status(i.id,i.customer_id,i.tenant_id)->>'financial_state' is distinct from 'manual_evidence_reviewed' then raise exception 'Financial or order review' using errcode='42501';end if;
+ select coalesce(jsonb_agg(to_jsonb(p) order by p.id),'[]') into ledger from public.invoice_payments p where p.invoice_id=i.id;
+ if ledger is distinct from a.ledger_snapshot then raise exception 'Ledger changed' using errcode='40001';end if;
+ select * into r from brands_private.rehearsal_purchase_receipts where order_id=o.id and request_id=p_request_id and po_id=p_po_id and tenant_id=o.tenant_id and phase='frozen' for update;
+ if not found or r.actor_id=auth.uid() then raise exception 'Independent approval required' using errcode='42501';end if;
+ select z.* into po from public.purchase_orders z where z.id=r.po_id and z.linked_order_id=o.id and z.tenant_id=o.tenant_id and z.supplier_id=r.supplier_id and z.supplier_ids=array[r.supplier_id] and not z.is_archived and z.received_date is null and z.items=r.items and z.total=r.subtotal and z.subtotal=r.subtotal and z.total_amount=r.subtotal and z.tax=0 for update;
+ if not found or r.subtotal is distinct from p_expected_total or r.quote_reference is distinct from btrim(p_quote_reference) then raise exception 'Purchase confirmation changed' using errcode='40001';end if;
+ select * into ap from brands_private.rehearsal_purchase_approvals where po_id=r.po_id for update;
+ if found then
+  if ap.phase<>'frozen' or po.status<>'approved' or ap.approver_id<>auth.uid() or ap.reason is distinct from btrim(p_reason) or ap.items is distinct from po.items or ap.approved_total is distinct from po.total or ap.quote_reference is distinct from r.quote_reference then raise exception 'Existing approval requires review' using errcode='40001';end if;
+  return jsonb_build_object('purchase_order_id',po.id,'status','approved','replayed',true,'supplier_dispatch_enabled',false,'receiving_enabled',false,'release_enabled',false);
+ end if;
+ if po.status<>'draft' then raise exception 'Draft required' using errcode='40001';end if;
+ select * into su from public.suppliers where id=r.supplier_id and tenant_id=o.tenant_id and not coalesce(is_archived,false) for share;
+ if not found then raise exception 'Supplier unavailable' using errcode='40001';end if;
+ perform 1 from public.inventory_variants v join public.order_line_component_snapshots snap on snap.resolved_inventory_variant_id=v.id and snap.tenant_id=v.tenant_id where snap.order_id=o.id and snap.tenant_id=o.tenant_id and snap.is_current order by v.id for update of v;
+ d:=public.admin_get_brands_stock_preparation(p_request_id);
+ if d->>'order_id' is distinct from o.id::text or jsonb_array_length(d->'blockers')<>0 or exists(select 1 from jsonb_array_elements(d->'rows') j where j->>'status' not in ('purchase_review','stock_available','reserved') or j->>'shortage_qty' is null) then raise exception 'Stock review required' using errcode='40001';end if;
+ select count(*) into n from jsonb_array_elements(d->'rows') j where j->>'status'='purchase_review';
+ if n<>jsonb_array_length(r.items) or n=0 then raise exception 'Shortage changed' using errcode='40001';end if;
+ for item in select value from jsonb_array_elements(r.items) order by value->>'inventory_variant_id' loop
+  if (select count(*) from jsonb_array_elements(d->'rows') j where j->>'status'='purchase_review' and j->>'variant_id'=item->>'inventory_variant_id' and (j->>'shortage_qty')::numeric=(item->>'quantity')::numeric)<>1 then raise exception 'Shortage changed' using errcode='40001';end if;
+  select s.* into sv from public.inventory_supplier_variants s join public.inventory_supplier_products p on p.id=s.inventory_supplier_product_id and p.tenant_id=s.tenant_id join public.inventory_variants v on v.id=s.inventory_variant_id and v.tenant_id=s.tenant_id and v.inventory_product_id=p.inventory_product_id where s.id=(item->>'supplier_variant_id')::uuid and s.inventory_variant_id=(item->>'inventory_variant_id')::uuid and s.tenant_id=o.tenant_id and s.is_active and p.is_active and p.supplier_id=su.id and p.compatibility_status='exact' and p.approved_by is not null and p.approved_at is not null and s.currency_code='ZAR' for share of s,p;
+  if not found then raise exception 'Supplier mapping changed' using errcode='40001';end if;
+  select * into sp from public.inventory_supplier_products where id=sv.inventory_supplier_product_id;
+  if sv.unit_cost is distinct from (item->>'unit_price')::numeric or sv.version::text is distinct from item->>'supplier_variant_version' or sp.version::text is distinct from item->>'supplier_product_version' or sv.supplier_sku is distinct from item->>'supplier_sku' then raise exception 'Supplier mapping or cost changed' using errcode='40001';end if;
+ end loop;
+ insert into brands_private.rehearsal_purchase_approvals(po_id,order_id,tenant_id,approver_id,draft_actor_id,quote_reference,approved_total,items,reason,phase)
+ values(po.id,o.id,o.tenant_id,auth.uid(),r.actor_id,r.quote_reference,r.subtotal,r.items,btrim(p_reason),'authorizing');
+ update public.purchase_orders set status='approved',updated_at=clock_timestamp() where id=po.id and status='draft' returning * into po;
+ if not found or po.status<>'approved' then raise exception 'Approval transition failed' using errcode='40001';end if;
+ update brands_private.rehearsal_purchase_approvals set phase='frozen' where po_id=po.id;
+ return jsonb_build_object('purchase_order_id',po.id,'status','approved','replayed',false,'approved_total',r.subtotal,'supplier_dispatch_enabled',false,'receiving_enabled',false,'release_enabled',false);
+end $$;
+revoke all on function public.rehearse_brands_approve_purchase(uuid,uuid,uuid,numeric,text,text) from public,anon,authenticated,service_role;
+grant execute on function public.rehearse_brands_approve_purchase(uuid,uuid,uuid,numeric,text,text) to authenticated;
+
+
+set local role authenticated;
+do $approval$
+declare rid uuid:=current_setting('brands.test.map_rid')::uuid; o uuid:=current_setting('brands.test.created_order')::uuid; p uuid:=current_setting('brands.test.purchase_id')::uuid; d jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.customer'),true);
+ begin perform public.rehearse_brands_approve_purchase(rid,o,p,105,'Fixture confirmed quote','Independent fixture approval'); raise exception 'customer approval bypass';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.staff'),true);
+ begin perform public.rehearse_brands_approve_purchase(rid,o,p,105,'Fixture confirmed quote','Independent fixture approval');raise exception 'self approval bypass';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.second'),true);
+ begin perform public.rehearse_brands_approve_purchase(rid,o,p,106,'Fixture confirmed quote','Independent fixture approval');raise exception 'incorrect total accepted';exception when serialization_failure then null;end;
+ begin perform public.rehearse_brands_approve_purchase(rid,o,p,105,'Wrong confirmed quote','Independent fixture approval');raise exception 'incorrect quote accepted';exception when serialization_failure then null;end;
+ begin update public.purchase_orders set status='approved' where id=p;raise exception 'direct approval bypass';exception when insufficient_privilege then null;end;
+end $approval$;
+reset role;
+do $stale$
+declare rid uuid:=current_setting('brands.test.map_rid')::uuid; o uuid:=current_setting('brands.test.created_order')::uuid; p uuid:=current_setting('brands.test.purchase_id')::uuid; sv uuid:=(current_setting('brands.test.purchase_choice')::jsonb->0->>'supplier_variant_id')::uuid;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.second'),true);
+ begin
+  update public.inventory_variants set on_hand_qty=4,balance_verified_at=now() where id=current_setting('brands.test.iv')::uuid;
+  perform public.rehearse_brands_approve_purchase(rid,o,p,105,'Fixture confirmed quote','Independent fixture approval');
+  raise exception 'changed shortage accepted';
+ exception when serialization_failure then if sqlerrm not in ('Shortage changed','Stock review required') then raise;end if;end;
+ begin
+  update public.inventory_supplier_variants set unit_cost=106 where id=sv;
+  perform public.rehearse_brands_approve_purchase(rid,o,p,105,'Fixture confirmed quote','Independent fixture approval');
+  raise exception 'changed supplier price accepted';
+ exception when serialization_failure then if sqlerrm<>'Supplier mapping or cost changed' then raise;end if;end;
+end $stale$;
+set local role authenticated;
+do $approve$
+declare rid uuid:=current_setting('brands.test.map_rid')::uuid; o uuid:=current_setting('brands.test.created_order')::uuid; p uuid:=current_setting('brands.test.purchase_id')::uuid; d jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('brands.test.second'),true);
+ d:=public.rehearse_brands_approve_purchase(rid,o,p,105,'Fixture confirmed quote','Independent fixture approval');
+ if d->>'status' is distinct from 'approved' or d->>'replayed' is distinct from 'false' or d->>'receiving_enabled' is distinct from 'false' or d->>'release_enabled' is distinct from 'false' or d->>'supplier_dispatch_enabled' is distinct from 'false' then raise exception 'Approval response %',d;end if;
+ d:=public.rehearse_brands_approve_purchase(rid,o,p,105,'Fixture confirmed quote','Independent fixture approval');
+ if d->>'purchase_order_id' is distinct from p::text or d->>'replayed' is distinct from 'true' then raise exception 'Approval replay';end if;
+ begin perform public.rehearse_brands_approve_purchase(rid,o,p,105,'Fixture confirmed quote','Changed approval reason');raise exception 'Changed replay accepted';exception when serialization_failure then null;end;
+end $approve$;
+reset role;
+do $assert_approval$
+declare p uuid:=current_setting('brands.test.purchase_id')::uuid; o uuid:=current_setting('brands.test.created_order')::uuid;
+begin
+ if not exists(select 1 from public.purchase_orders where id=p and status='approved' and total=105 and received_date is null and linked_order_id=o)
+ or (select count(*) from brands_private.rehearsal_purchase_approvals where po_id=p and phase='frozen' and approver_id=current_setting('brands.test.second')::uuid and draft_actor_id=current_setting('brands.test.staff')::uuid and approved_total=105)<>1
+ or exists(select 1 from public.inventory_movements where related_order_id=o) or exists(select 1 from public.inventory_variant_reservations where order_id=o)
+ or not exists(select 1 from public.orders where id=o and status='confirmed' and is_test and excluded_from_reports) then raise exception 'Approval invariant';end if;
+ begin update public.purchase_orders set status='ordered' where id=p;raise exception 'dispatch bypass';exception when insufficient_privilege then null;end;
+ begin update public.purchase_orders set status='received' where id=p;raise exception 'receipt bypass';exception when insufficient_privilege then null;end;
+ begin update public.purchase_orders set total=106 where id=p;raise exception 'price mutation';exception when insufficient_privilege then null;end;
+ begin delete from public.purchase_orders where id=p;raise exception 'deletion bypass';exception when insufficient_privilege then null;end;
+end $assert_approval$;
+set local role anon;
+do $anon_approval$ begin begin perform public.rehearse_brands_approve_purchase(null,null,null,null,null,null);raise exception 'anonymous approval';exception when insufficient_privilege then null;end;end $anon_approval$;
+reset role;
+select 'PASS: independent approval, stale stock and cost denied, replay, no dispatch receiving or production release' as result;
+rollback;
