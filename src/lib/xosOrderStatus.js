@@ -128,7 +128,8 @@ export function getClientSafeOrderStatus(order) {
 
 // Payment presentation is deliberately independent of order/production
 // progress above - a parallel concept, never merged into the primary
-// status key or label. Real live values only: 'paid', 'pending' (both
+// status key or label. Invoice-linked orders use the shared contract below.
+// Legacy orders retain 'paid', 'pending' (both
 // XOS RPCs now coalesce a missing payment_status to 'pending' before it
 // ever reaches here). Returns null for anything else so callers can
 // choose to render nothing rather than a guessed label.
@@ -142,7 +143,25 @@ const PAYMENT_STATUS_TONE = {
   pending: 'warning',
 };
 
+const INVOICE_FINANCE_LABELS = {
+  unpaid: 'Invoice unpaid',
+  partial_recorded: 'Invoice partially paid',
+  settled_recorded: 'Invoice settlement recorded',
+  manual_evidence_reviewed: 'Payment evidence reviewed',
+  review_required: 'Payment review required',
+  unavailable: 'Payment review required',
+};
 export function getClientPaymentStatus(order) {
+  const finance = order?.financial_status;
+  if (finance != null || order?.payment_status === 'reconciliation_required') {
+    const review = {key:'review_required',label:'Payment review required',tone:'warning'};
+    if (!finance || finance.contract_version !== 1 || finance.currency !== 'ZAR'
+      || finance.relation_state !== 'linked' || finance.payment_authority !== 'invoice_ledger'
+      || finance.order_checkout_allowed !== false || finance.provider_live_verified !== false
+      || finance.release_enabled !== false || !Object.hasOwn(INVOICE_FINANCE_LABELS,finance.financial_state)) return review;
+    const key = finance.financial_state;
+    return {key,label:INVOICE_FINANCE_LABELS[key],tone:key==='settled_recorded'||key==='manual_evidence_reviewed'?'info':'warning'};
+  }
   const paymentStatus = order?.payment_status ?? '';
   if (!PAYMENT_STATUS_LABELS[paymentStatus]) return null;
   return {
