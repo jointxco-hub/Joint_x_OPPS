@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import BrandsPurchaseRequirement from "@/components/purchaseorders/BrandsPurchaseRequirement";
 import { RefreshCw, Search, LockKeyhole, AlertCircle, ArrowLeft, Boxes, CheckCircle2, Circle, Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,13 +40,13 @@ function Field({name, value}) {
 function Notice({children}) {
   return <div role="status" className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0"/><span>{children}</span></div>;
 }
-export default function BrandsManufacturingWorkspace({onBack}) {
+export default function BrandsManufacturingWorkspace({onBack,mode="manufacturing",initialRequestId=null}) {
   const {currentWorkspace} = useWorkspace();
   // Client-side preview and tenant selection only; the existing RPCs independently enforce reviewer/finance access.
   if (!BRANDS_WORKSPACE_PREVIEW || currentWorkspace?.slug !== "joint-x") return <div className="p-6"><Button variant="outline" onClick={onBack}>Back to managed clients</Button><p className="mt-4 text-sm">Manufacturing preview is unavailable in this workspace.</p></div>;
-  return <SessionWorkspace key={currentWorkspace.tenantId} onBack={onBack}/>;
+  return <SessionWorkspace key={currentWorkspace.tenantId+":"+mode+":"+(initialRequestId||"")} onBack={onBack} mode={mode} initialRequestId={initialRequestId} tenantId={currentWorkspace.tenantId}/>;
 }
-function SessionWorkspace({onBack}) {
+function SessionWorkspace({onBack,mode,initialRequestId,tenantId}) {
   const [session,setSession] = useState(undefined);
   useEffect(()=>{
     if(!supabase){setSession(null);return;}
@@ -54,21 +56,21 @@ function SessionWorkspace({onBack}) {
   if(session===undefined) return <p role="status" className="p-6 text-sm">Checking manufacturing access…</p>;
   if(!session) return <div className="p-6 space-y-4"><Button variant="outline" onClick={onBack}>Back to managed clients</Button><p role="alert">Sign in to view manufacturing enquiries.</p></div>;
   // Remount and discard previous account/token data on auth changes.
-  return <Queue key={session.user.id+":"+session.access_token} token={session.access_token} onBack={onBack}/>;
+  return <Queue key={session.user.id+":"+session.access_token} token={session.access_token} onBack={onBack} mode={mode} initialRequestId={initialRequestId} tenantId={tenantId}/>;
 }
-function Queue({token,onBack}) {
+function Queue({token,onBack,mode,initialRequestId,tenantId}) {
   const [rows,setRows]=useState([]), [loading,setLoading]=useState(true), [error,setError]=useState(""), [refresh,setRefresh]=useState(0);
-  const [search,setSearch]=useState(""), [filter,setFilter]=useState("open"), [selected,setSelected]=useState(null);
+  const [search,setSearch]=useState(""), [filter,setFilter]=useState(initialRequestId?"all":"open"), [selected,setSelected]=useState(null);
   useEffect(()=>{
     const controller=new AbortController();
     setRows([]);setSelected(null);setLoading(true);setError("");
     readRpc(token,"admin_list_brands_manufacturing_requests",{},controller.signal).then(data=>{
       if(!Array.isArray(data)||data.some(r=>typeof r?.id!=="string"))throw Error("Invalid response");
-      if(!controller.signal.aborted)setRows(data);
+      if(!controller.signal.aborted){setRows(data);if(initialRequestId&&data.some(r=>r.id===initialRequestId))setSelected(initialRequestId);}
     }).catch(()=>{if(!controller.signal.aborted)setError("Manufacturing enquiries could not be loaded. Access may be restricted.");})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return ()=>controller.abort();
-  },[token,refresh]);
+  },[token,refresh,initialRequestId]);
   const filtered=useMemo(()=>rows.filter(r=>{
     const matches=filter==="all"||(filter==="open"?r.status!=="closed":r.status===filter);
     return matches && [r.id,r.snapshot?.brand_name,r.snapshot?.product_name,r.snapshot?.sku,r.status].some(v=>String(v??"").toLowerCase().includes(search.trim().toLowerCase()));
@@ -76,9 +78,9 @@ function Queue({token,onBack}) {
   const active=filtered.find(r=>r.id===selected);
   const stats=[["Loaded enquiries",rows.length,"Latest 100 max"],["New",rows.filter(r=>r.status==="new").length,"Awaiting review"],["Reviewing",rows.filter(r=>r.status==="reviewing").length,"Commercial preparation"],["Needs information",rows.filter(r=>r.status==="needs_information").length,"Merchant input"]];
   return <div className="min-h-screen bg-slate-50"><main className="mx-auto max-w-7xl space-y-5 p-4 md:p-8">
-    <Button variant="ghost" className="px-0" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4"/>Managed clients</Button>
+    <Button variant="ghost" className="px-0" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4"/>{mode==="purchasing"?"Purchase orders":"Managed clients"}</Button>
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="text-xs uppercase tracking-[.18em] text-violet-600 font-semibold">Joint X / Operations</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">Manufacturing</h1><p className="mt-1 text-sm text-slate-500">Merchant enquiries, commercial readiness and material requirements.</p></div>
+      <div><p className="text-xs uppercase tracking-[.18em] text-violet-600 font-semibold">Joint X / Operations</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">{mode==="purchasing"?"Manufacturing purchasing":"Manufacturing"}</h1><p className="mt-1 text-sm text-slate-500">{mode==="purchasing"?"Review exact shortages, compatible supplier options and existing purchase orders.":"Merchant enquiries, commercial readiness and material requirements."}</p></div>
       <Button variant="outline" disabled={loading} onClick={()=>{setRows([]);setSelected(null);setLoading(true);setError("");setRefresh(n=>n+1);}}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button>
     </header>
     <div className="flex items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900"><LockKeyhole className="h-5 w-5 shrink-0"/><div><p className="font-semibold">Read-only staging preview</p><p>Manufacturing execution is not deployed. No purchases, reservations, production releases or fulfilment actions are available here.</p></div></div>
@@ -91,11 +93,11 @@ function Queue({token,onBack}) {
         {loading?<p role="status" className="py-4 text-sm text-slate-500">Loading enquiries…</p>:error?null:filtered.length===0?<p className="py-6 text-sm text-slate-500">No matching enquiries in the loaded queue.</p>:<div className="space-y-2">{filtered.map(r=><button key={r.id} type="button" aria-pressed={selected===r.id} className={"w-full rounded-xl border p-3 text-left "+(selected===r.id?"border-violet-300 bg-violet-50":"hover:bg-slate-50")} onClick={()=>setSelected(r.id)}><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{text(r.snapshot?.brand_name)}</p><p className="mt-1 font-medium break-words">{text(r.snapshot?.product_name)}</p><p className="mt-1 text-xs text-slate-500">{qty(r.quantity)} units · {label(r.status)} · Due {date(r.deadline)}</p></button>)}</div>}
         <p className="text-xs text-slate-500">Counts describe the loaded enquiry queue, not all orders or live production stages.</p>
       </Panel>
-      {active?<Detail key={active.id+":"+active.updated_at+":"+refresh} token={token} row={active}/>:<Panel title="Readiness review"><div className="py-12 text-center text-slate-500"><Boxes className="mx-auto mb-3 h-8 w-8"/><p className="text-sm">Select an enquiry to inspect its current readiness.</p></div></Panel>}
+      {active?<Detail key={active.id+":"+active.updated_at+":"+refresh} token={token} row={active} mode={mode} tenantId={tenantId}/>:<Panel title="Readiness review"><div className="py-12 text-center text-slate-500"><Boxes className="mx-auto mb-3 h-8 w-8"/><p className="text-sm">Select an enquiry to inspect its current readiness.</p></div></Panel>}
     </div>
   </main></div>;
 }
-function Detail({row,token}) {
+function Detail({row,token,mode,tenantId}) {
   const [data,setData]=useState({}),[loading,setLoading]=useState(true),[failed,setFailed]=useState([]);
   useEffect(()=>{
     const controller=new AbortController();setLoading(true);setData({});setFailed([]);
@@ -124,6 +126,7 @@ function Detail({row,token}) {
       {failed.length>0&&<Notice>Some reports are unavailable or restricted: {failed.join(", ")}. Missing evidence does not imply clearance.</Notice>}
     </Panel>
     {!loading&&<>
+    {mode==="purchasing"?<BrandsPurchaseRequirement report={data.stock} orderId={timeline.stages.find(s=>s.key==="order")?.state==="confirmed"?data.payment?.order_id:null} tenantId={tenantId} token={token} blocked={timeline.inconsistent||row.status==="closed"}/>:<div className="rounded-xl border bg-white p-3"><Link className="text-sm font-medium text-violet-700 underline" to={"/PurchaseOrders?view=manufacturing&request="+encodeURIComponent(row.id)}>Review materials in Purchasing</Link></div>}
     <LifecycleTimeline timeline={timeline}/>
     <Panel title="Commercial & financial readiness">
       <Field name="Accepted revision" value={timeline.stages.find(s=>s.key==="quote")?.state==="confirmed"?"Recorded":"Not confirmed"}/>
