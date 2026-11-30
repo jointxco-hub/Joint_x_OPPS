@@ -1984,7 +1984,7 @@ begin
   raise exception using errcode='P0002',message='Inactive user verified';
  exception when no_data_found then if sqlerrm<>'Inactive user verified' then raise;end if;end;
  begin
-  update public.tenant_memberships set status='inactive' where tenant_id=t and auth_user_id=u;
+  update public.tenant_memberships set status='suspended' where tenant_id=t and auth_user_id=u;
   begin perform brands_private.rehearsal_require_action(rid,'inspect');raise exception 'Inactive membership allowed';exception when insufficient_privilege then null;end;
   raise exception using errcode='P0002',message='Inactive membership verified';
  exception when no_data_found then if sqlerrm<>'Inactive membership verified' then raise;end if;end;
