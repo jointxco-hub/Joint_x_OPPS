@@ -98,19 +98,23 @@ function PaymentEvidencePanel({token,requestId}){
  </section>;
 }
 
+const SHARED_FINANCE_LABELS={unpaid:"Payment outstanding",partial_recorded:"Partial payment recorded",settled_recorded:"Settlement recorded — verification pending",manual_evidence_reviewed:"Manual payment evidence reviewed",review_required:"Payment requires reconciliation",unavailable:"Payment status unavailable"};
 function PaymentAuthorityPanel({token,requestId}){
- const [data,setData]=useState(null),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
+ const [data,setData]=useState(null),[diagnostics,setDiagnostics]=useState(null),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
  useEffect(()=>{
-  const controller=new AbortController();setData(null);setError(false);
-  rpc(token,"admin_get_brands_order_payment_projection",{p_request_id:requestId},controller.signal).then(d=>{if(!d?.payment_route)throw Error("Invalid projection");if(!controller.signal.aborted)setData(d);}).catch(()=>{if(!controller.signal.aborted)setError(true);});
+  const controller=new AbortController();setData(null);setDiagnostics(null);setError(false);
+  rpc(token,"admin_get_brands_financial_status",{p_request_id:requestId},controller.signal).then(d=>{if(!Object.hasOwn(SHARED_FINANCE_LABELS,d?.financial_state)||d.release_enabled!==false||(d.financial_state!=="unavailable"&&(d.contract_version!==1||d.currency!=="ZAR"||d.provider_live_verified!==false)))throw Error("Invalid projection");if(!controller.signal.aborted)setData(d);}).catch(()=>{if(!controller.signal.aborted)setError(true);});
+  rpc(token,"admin_get_brands_order_payment_projection",{p_request_id:requestId},controller.signal).then(d=>{if(!controller.signal.aborted&&d?.payment_route)setDiagnostics(d);}).catch(()=>{});
   return()=>controller.abort();
  },[token,requestId,refresh]);
- return <section className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">Payment authority</h4><p className="text-xs text-slate-500">Invoice ledger · read-only reconciliation</p></div><Button type="button" variant="outline" onClick={()=>setRefresh(n=>n+1)}>Refresh</Button></div>
+ return <section className="rounded-xl border bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">Shared financial status</h4><p className="text-xs text-slate-500">Same invoice authority as Accounts · read-only</p></div><Button type="button" variant="outline" onClick={()=>setRefresh(n=>n+1)}>Refresh</Button></div>
  {error?<p role="alert" className="text-sm text-red-700">Payment projection unavailable.</p>:!data?<p role="status" className="text-sm text-slate-500">Checking invoice ledger…</p>:<>
- <p className="text-sm font-medium">{String(data.ledger_state).replaceAll("_"," ")}</p>
- {data.invoice_id&&[["Invoice total",data.invoice_total],["Recorded payments",data.recorded_amount],["Recorded balance",data.recorded_balance]].map(([label,value])=><div key={label} className="flex justify-between gap-2 text-sm"><span>{label}</span><span>{value==null?"—":money(Math.round(Number(value)*100))}</span></div>)}
- <p className="text-xs">Order relation: {data.relation_state} · {data.ledger_entry_count} invoice ledger entries</p><p className="text-xs">Separate retail payment records: {data.retail_payment_count} · Completed order transactions: {data.completed_transaction_count}</p>
- <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Payment provenance is not verified. The invoice is the only intended payment route. Retail callback protection is installed in staging; checkout deployment and order release remain pending. Do not request payment again based on a mirror's status.</p></>}
+ <p className="text-sm font-semibold">{SHARED_FINANCE_LABELS[data.financial_state]}</p>
+ {data.invoice_id&&[["Invoice total",data.invoice_total],["Recorded payments",data.recorded_amount],["Recorded balance",data.recorded_balance]].map(([label,value])=><div key={label} className="flex justify-between gap-2 text-sm"><span>{label}</span><span>{value==null?"Review required":money(Math.round(Number(value)*100))}</span></div>)}
+ {data.sandbox_state==="matched_sandbox"&&<p className="text-xs font-medium">Sandbox test matched — no real payment credited.</p>}
+ {data.sandbox_state==="review_required"&&<p className="text-xs font-medium text-amber-900">Sandbox evidence requires reconciliation.</p>}
+ {diagnostics&&diagnostics.invoice_id===data.invoice_id?<div className="border-t pt-2 space-y-1"><p className="text-xs">Order relation: {diagnostics.relation_state} · {diagnostics.ledger_entry_count} invoice ledger entries</p><p className="text-xs">Separate retail payments: {diagnostics.retail_payment_count} · Completed order transactions: {diagnostics.completed_transaction_count}</p></div>:<p className="text-xs text-slate-500">Order-link diagnostics unavailable.</p>}
+ <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Live provider settlement is not verified. The invoice remains the only intended payment route. This status does not create an order, post money or release production. Do not request payment again based on a mirror's status.</p></>}
  </section>;
 }
 
