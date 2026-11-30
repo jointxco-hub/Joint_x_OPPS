@@ -1,0 +1,20 @@
+-- Run from a NEW private directory on Trinity, not a Git repository.
+-- Connect to the independently verified staging endpoint first.
+-- Historical statements may contain secrets. Do not share this CSV.
+\set ON_ERROR_STOP on
+begin isolation level repeatable read read only;
+do $guard$
+begin
+ if current_setting('transaction_read_only') <> 'on' then
+   raise exception 'Read-only transaction required';
+ end if;
+ if (select count(*) from supabase_migrations.schema_migrations) <> 229
+ or (select count(*) from supabase_migrations.schema_migrations where cardinality(statements)>0) <> 228
+ or not exists(select 1 from supabase_migrations.schema_migrations where version='20260903090000' and name='shared_shipping_s1' and coalesce(cardinality(statements),0)=0)
+ or not exists(select 1 from supabase_migrations.schema_migrations where version='20261130101154' and name='brands_stock_preparation') then
+   raise exception 'Ledger baseline differs; stop and review current history before exporting';
+ end if;
+end $guard$;
+\copy (select version,name,coalesce(cardinality(statements),0) as statement_count,to_jsonb(statements)::text as statements_json,case when cardinality(statements)>0 then encode(sha256(convert_to(to_jsonb(statements)::text,'UTF8')),'hex') end as statements_sha256 from supabase_migrations.schema_migrations order by version) to 'staging_migration_ledger_private_20261130.csv' with (format csv,header true,encoding 'UTF8')
+rollback;
+\echo Export complete. Verify SHA256 fingerprints and encrypt the private archive.
