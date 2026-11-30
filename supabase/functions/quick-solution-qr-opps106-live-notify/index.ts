@@ -184,13 +184,24 @@ Deno.serve(async (req: Request) => {
   // Legacy unbound requests remain review-only.
   const { data: bound, error: boundError } = await supabase.rpc(
     'qs_opps106_get_counter_qr_checkout_identity',{p_request_id:p.custom_str3})
-  const contextMatches = !boundError && bound?.ok === true
+  if (boundError || !bound) {
+    console.error('[qr-itn] Checkout identity lookup unavailable')
+    return response(503)
+  }
+  if (bound.ok !== true &&
+      bound.reason !== 'PROVENANCE_REVIEW_REQUIRED') {
+    console.error('[qr-itn] Unexpected checkout identity result')
+    return response(503)
+  }
+  const contextMatches = bound?.ok === true
     && bound.environment === 'live'
     && bound.merchantId === merchantId
     && bound.requestId === p.custom_str3
     && bound.orderId === p.custom_str1
     && bound.tenantId === p.custom_str5
     && bound.gatewayReference === p.m_payment_id
+
+  const amountMatches = contextMatches
     && Number(bound.amountCents) === amountCents
 
   const checkoutMatch=contextMatches
@@ -200,6 +211,7 @@ Deno.serve(async (req: Request) => {
       })
     : {ok:false}
   let approved = contextMatches && checkoutMatch.ok === true
+    && amountMatches
   if (p.payment_status === 'COMPLETE' && approved) {
     const proof = resolveVerifiedPayfastEnvironment({
       serverConfig: { environment:profile.environment,merchantId },
@@ -224,6 +236,31 @@ Deno.serve(async (req: Request) => {
       && proof.evidence === 'payfast_itn_validated_live'
   }
   if (!approved) {
+    // Noncomplete notifications are not evidence of captured funds.
+    // Do not quarantine them as captures or close an unverified intent.
+    if (p.payment_status !== 'COMPLETE') {
+      const { data: recorded, error: recordError } = await supabase.rpc(
+        'qs_opps106_record_noncomplete_review',{
+          p_request_id:p.custom_str3,
+          p_order_id:p.custom_str1,
+          p_tenant_id:p.custom_str5,
+          p_amount_cents:amountCents,
+          p_pf_payment_id:p.pf_payment_id,
+          p_status:p.payment_status === 'CANCELLED'
+            ? 'cancelled'
+            : 'failed'
+        })
+
+      if (recordError || recorded?.ok !== true ||
+          recorded.status !== 'review_required') {
+        console.error('[qr-itn] Noncomplete review ledger unavailable')
+        return response(503)
+      }
+
+      console.warn('[qr-itn] Noncomplete identity mismatch recorded')
+      return response(200)
+    }
+
     // This is a verified provider notification, not a customer return URL.
     // Persist the exception; NEVER mark paid or clear the Cash/Card hold.
     const { data: quarantined, error: qError } = await supabase.rpc(
@@ -231,9 +268,11 @@ Deno.serve(async (req: Request) => {
         p_request_id:p.custom_str3,p_order_id:p.custom_str1,
         p_tenant_id:p.custom_str5,p_amount_cents:amountCents,
         p_pf_payment_id:p.pf_payment_id,
-        p_reason:contextMatches
-          ? 'GATEWAY_PROVENANCE_MISMATCH'
-          : 'QR_CHECKOUT_PROVENANCE_REVIEW'
+        p_reason:contextMatches && checkoutMatch.ok === true && !amountMatches
+          ? 'CAPTURE_REQUIRES_RECONCILIATION'
+          : contextMatches
+            ? 'GATEWAY_PROVENANCE_MISMATCH'
+            : 'QR_CHECKOUT_PROVENANCE_REVIEW'
       })
     if (qError || quarantined?.ok !== true) {
       console.error('[qr-itn] Verified provenance mismatch could not be durably quarantined')
