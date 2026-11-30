@@ -100,6 +100,10 @@ const READY_LABEL_BY_FULFILLMENT = {
 // status (the reliable, low-cardinality field) with stage (more granular,
 // used only to refine within a status or detect a hold condition).
 export function getClientSafeOrderStatus(order) {
+  const manufacturing = getXosManufacturingTracking(order);
+  if (manufacturing) return manufacturing.state === 'on_hold'
+    ? { key: 'on_hold', label: 'Order under review', tone: 'warning' }
+    : { key: 'tracking_pending', label: 'Production tracking pending', tone: 'info' };
   const status = order?.status ?? '';
   const stage = order?.stage ?? '';
 
@@ -174,6 +178,7 @@ export function getClientPaymentStatus(order) {
 // A secondary, more specific line ("what's happening right now"). Falls
 // back to the primary label rather than ever showing a raw internal string.
 export function getOrderStageDetail(order) {
+  if (isInvoiceManagedOrder(order)) return 'Verified manufacturing progress is not yet available. Review invoice payment status separately.';
   const stage = order?.stage ?? '';
   if (STAGE_LABELS[stage]) return STAGE_LABELS[stage];
   return getClientSafeOrderStatus(order).label;
@@ -185,3 +190,35 @@ export const ORDER_STATUS_BADGE_CLASSES = {
   success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   destructive: 'bg-red-50 text-red-700 border-red-200',
 };
+
+// An invoice-linked manufacturing record is NOT proof of execution. Until the
+// durable customer-facing event contract is deployed, suppress legacy progress
+// claims for these records. Existing non-manufacturing orders retain their view.
+export function isInvoiceManagedOrder(order) {
+  return order?.financial_status != null || order?.payment_status === 'reconciliation_required';
+}
+
+export function getXosManufacturingTracking(order) {
+  if (!isInvoiceManagedOrder(order)) return null;
+  const payment = getClientPaymentStatus(order);
+  const finance = order?.financial_status;
+  const linked = finance?.contract_version === 1 && finance.relation_state === 'linked'
+    && finance.payment_authority === 'invoice_ledger' && finance.currency === 'ZAR'
+    && finance.order_checkout_allowed === false && finance.provider_live_verified === false
+    && finance.release_enabled === false && Object.hasOwn(INVOICE_FINANCE_LABELS, finance.financial_state)
+    && !['review_required','unavailable'].includes(finance.financial_state);
+  return {
+    state: linked ? 'tracking_pending' : 'on_hold',
+    paymentLabel: payment?.label || 'Payment review required',
+    steps: [
+      { key: 'order', label: 'Order linked', state: linked ? 'recorded' : 'review' },
+      { key: 'payment', label: 'Invoice payment evidence', state: linked ? 'recorded' : 'review' },
+      { key: 'production', label: 'Production', state: 'unavailable' },
+      { key: 'quality', label: 'Quality & packing', state: 'unavailable' },
+      { key: 'handover', label: 'Dispatch or collection', state: 'unavailable' },
+      { key: 'delivery', label: 'Delivery or collection confirmation', state: 'unavailable' },
+    ],
+    trackingReference: null,
+    actionAllowed: false,
+  };
+}
