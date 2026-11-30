@@ -110,3 +110,20 @@ test("no raw internal field name (pipeline_stage, production_detail_stage) appea
   const code = raw.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/pipeline_stage|production_detail_stage/.test(code));
 });
+
+
+const invoiceFinance={contract_version:1,currency:'ZAR',relation_state:'linked',payment_authority:'invoice_ledger',order_checkout_allowed:false,provider_live_verified:false,release_enabled:false,financial_state:'settled_recorded'};
+test("invoice settlement is recorded, not operational paid",()=>{
+ assert.deepEqual(getClientPaymentStatus({payment_status:'reconciliation_required',financial_status:invoiceFinance}),{key:'settled_recorded',label:'Invoice settlement recorded',tone:'info'});
+ assert.equal(getClientPaymentStatus({payment_status:'paid',financial_status:{...invoiceFinance,financial_state:'manual_evidence_reviewed'}}).label,'Payment evidence reviewed');
+});
+test("invoice financial state overrides stale legacy payment status",()=>{
+ assert.equal(getClientPaymentStatus({payment_status:'paid',financial_status:{...invoiceFinance,financial_state:'unpaid'}}).label,'Invoice unpaid');
+ assert.equal(getClientPaymentStatus({payment_status:'paid',financial_status:{...invoiceFinance,financial_state:'partial_recorded'}}).label,'Invoice partially paid');
+});
+test("missing, malformed or conflicting invoice projection fails closed",()=>{
+ for(const financial_status of [null,{}, {...invoiceFinance,relation_state:'review'}, {...invoiceFinance,provider_live_verified:true}, {...invoiceFinance,release_enabled:true}, {...invoiceFinance,financial_state:'matched_sandbox'}]){
+  assert.equal(getClientPaymentStatus({payment_status:'reconciliation_required',financial_status}).label,'Payment review required');
+ }
+ assert.equal(getClientPaymentStatus({payment_status:'paid',financial_status:{financial_state:'review_required'}}).label,'Payment review required');
+});
