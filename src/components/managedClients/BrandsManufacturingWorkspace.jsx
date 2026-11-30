@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search, LockKeyhole, AlertCircle, ArrowLeft, Boxes } from "lucide-react";
+import { RefreshCw, Search, LockKeyhole, AlertCircle, ArrowLeft, Boxes, CheckCircle2, Circle, Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/lib/supabaseClient";
 import { useWorkspace } from "@/lib/WorkspaceContext";
-import { summarizeManufacturing } from "@/lib/brandsManufacturingWorkspace";
+import { summarizeManufacturing, buildManufacturingTimeline } from "@/lib/brandsManufacturingWorkspace";
 
 export const BRANDS_WORKSPACE_PREVIEW = import.meta.env.VITE_SUPABASE_URL === "https://tijiamrfnxrbitafiflj.supabase.co" && import.meta.env.VITE_BRANDS_SANDBOX === "true";
 const rpcNames = {
+  billing: "admin_get_brands_manufacturing_billing",
   preparation: "admin_get_brands_order_preparation",
   payment: "admin_get_brands_order_payment_projection",
   evidence: "admin_get_brands_payment_evidence",
@@ -100,8 +101,11 @@ function Detail({row,token}) {
     const controller=new AbortController();setLoading(true);setData({});setFailed([]);
     Promise.allSettled(Object.entries(rpcNames).map(async ([key,name])=>{
       const report=await readRpc(token,name,{p_request_id:row.id},controller.signal);
+      // Billing returns SQL NULL for an enquiry with no linked quote.
+      if(key==="billing"&&report===null)return [key,null];
       if(!report||typeof report!=="object"||Array.isArray(report))throw Error(key);
-      if(key!=="evidence"&&report.request_id!==row.id)throw Error(key);
+      if(!["evidence","billing"].includes(key)&&report.request_id!==row.id)throw Error(key);
+      if(key==="billing"&&typeof report.quote_id!=="string")throw Error(key);
       return [key,report];
     })).then(results=>{
       if(controller.signal.aborted)return;
@@ -111,26 +115,28 @@ function Detail({row,token}) {
     return ()=>controller.abort();
   },[row.id,token]);
   const model=summarizeManufacturing(row,data);
+  const timeline=buildManufacturingTimeline(row,data);
   return <div className="min-w-0 space-y-4">
     <Panel title={text(row.snapshot?.product_name)}>
       <p className="text-xs text-slate-500 break-all">Request {row.id}</p>
       <Field name="Merchant" value={text(row.snapshot?.brand_name)}/><Field name="Quantity" value={qty(row.quantity)}/><Field name="Deadline" value={date(row.deadline)}/><Field name="Request status" value={label(row.status)}/>
-      <div className="rounded-xl bg-slate-100 p-3"><p className="text-xs text-slate-500">Next review</p><p className="font-semibold">{loading?"Checking readiness…":model.next}</p></div>
+      <div className="rounded-xl bg-slate-100 p-3"><p className="text-xs text-slate-500">Next review</p><p className="font-semibold">{loading?"Checking readiness…":timeline.inconsistent?"Reports disagree — refresh and reconcile":model.next}</p></div>
       {failed.length>0&&<Notice>Some reports are unavailable or restricted: {failed.join(", ")}. Missing evidence does not imply clearance.</Notice>}
     </Panel>
     {!loading&&<>
+    <LifecycleTimeline timeline={timeline}/>
     <Panel title="Commercial & financial readiness">
-      <Field name="Accepted revision" value={data.preparation?.accepted_revision_id?"Recorded":"Not confirmed"}/>
-      <Field name="Invoice" value={data.preparation?.invoice_number||data.payment?.invoice_id||"Not confirmed"}/>
+      <Field name="Accepted revision" value={timeline.stages.find(s=>s.key==="quote")?.state==="confirmed"?"Recorded":"Not confirmed"}/>
+      <Field name="Invoice" value={timeline.inconsistent?"Requires reconciliation":data.billing?.invoice_number||data.payment?.invoice_id||"Not confirmed"}/>
       <Field name="Invoice total" value={money(data.payment?.invoice_total)}/>
       <Field name="Recorded balance" value={money(data.payment?.recorded_balance)}/>
       <Field name="Ledger status" value={label(data.payment?.ledger_state)}/>
-      <Field name="Manual evidence" value={model.adverse?"Adverse evidence — review required":model.manual?"Reviewed (not live provider verification)":"Not confirmed"}/>
+      <Field name="Manual evidence" value={timeline.inconsistent?"Reports disagree — review required":model.adverse?"Adverse evidence — review required":timeline.stages.find(s=>s.key==="payment")?.state==="confirmed"?"Reviewed (not live provider verification)":"Not confirmed"}/>
       <Field name="Preparation" value={data.preparation?.preparation_checks_pass===true?"Checks passed — not release authority":"Not confirmed"}/>
-      {model.linked&&<Notice>Order linked: {data.payment.order_id}. Live manufacturing stage tracking is not connected.</Notice>}
+      {model.linked&&!timeline.inconsistent&&<Notice>Order linked: {data.payment.order_id}. Live manufacturing stage tracking is not connected.</Notice>}
     </Panel>
     <Panel title="Materials & stock">
-      <Field name="Verified coverage" value={model.verifiedCoverage?"Verified by preparation report":"Not confirmed"}/>
+      <Field name="Verified coverage" value={!timeline.inconsistent&&timeline.stages.find(s=>s.key==="materials")?.state==="confirmed"?"Verified by preparation report":"Not confirmed"}/>
       {model.rows.length===0?<p className="text-sm text-slate-500">No stock breakdown available. Do not assume zero shortage.</p>:<div className="space-y-2">{model.rows.map((r,i)=><div key={r.variant_id||i} className="rounded-xl border p-3 space-y-1"><p className="font-medium text-sm">{text(r.sku)} · {text(r.colour)} / {text(r.size)}</p><Field name="Required" value={qty(r.required_qty)}/><Field name="Available" value={qty(r.available_qty)}/><Field name="Reserved for order" value={qty(r.own_reserved_qty)}/><Field name="Shortage" value={qty(r.shortage_qty)}/><p className="text-xs text-slate-500">{label(r.status)} · Count {date(r.balance_verified_at)}</p></div>)}</div>}
     </Panel>
     <Panel title="Blockers and action authority">
@@ -139,4 +145,33 @@ function Detail({row,token}) {
     </Panel>
     </>}
   </div>;
+}
+
+const stageStyle = {
+  confirmed: {label:"Recorded / checked",icon:CheckCircle2,style:"bg-emerald-50 text-emerald-800"},
+  pending: {label:"Pending",icon:Clock3,style:"bg-slate-100 text-slate-700"},
+  review: {label:"Review required",icon:AlertCircle,style:"bg-amber-50 text-amber-900"},
+  unavailable: {label:"Unavailable",icon:Circle,style:"bg-slate-100 text-slate-600"},
+  not_connected: {label:"Not connected",icon:LockKeyhole,style:"bg-slate-100 text-slate-600"},
+};
+function LifecycleTimeline({timeline}) {
+  return <Panel title="Manufacturing lifecycle">
+    <p className="text-xs text-slate-500">Evidence by stage, not a completion percentage or a live event history. A recorded link does not authorise the next action.</p>
+    {timeline.inconsistent&&<Notice>Linked reports disagree. Refresh and reconcile before relying on this view.</Notice>}
+    <ol className="space-y-0" aria-label="Manufacturing lifecycle">
+      {timeline.stages.map((step,index)=>{
+        const status=stageStyle[step.state]||stageStyle.unavailable;
+        const Icon=status.icon;
+        return <li key={step.key} className="relative flex gap-3 pb-4 last:pb-0">
+          {index<timeline.stages.length-1&&<div aria-hidden="true" className="absolute left-[15px] top-8 bottom-0 w-px bg-slate-200"/>}
+          <span className={"relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full "+status.style}><Icon aria-hidden="true" className="h-4 w-4"/></span>
+          <div className="min-w-0 flex-1 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-1"><h4 className="text-sm font-semibold">{step.title}</h4><span className={"rounded-full px-2 py-0.5 text-[11px] font-medium "+status.style}>{status.label}</span></div>
+            <p className="mt-1 break-words text-xs leading-5 text-slate-500">{step.detail}</p>
+            {step.reference&&<p className="mt-1 break-all text-xs font-medium text-slate-600">{step.reference}</p>}
+          </div>
+        </li>;
+      })}
+    </ol>
+  </Panel>;
 }
