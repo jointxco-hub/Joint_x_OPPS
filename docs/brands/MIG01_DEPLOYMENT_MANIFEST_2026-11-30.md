@@ -1,0 +1,30 @@
+# MIG-01 — BRANDS migration manifest and go/no-go
+Date: 2026-11-30. Branch: feature/brands-21-merchant-management. Staging only: tijiamrfnxrbitafiflj, PostgreSQL 17.6.
+Status: integrated rollback rehearsal PASS (commit 30fe97e930829a655ee72f92a1af8a9dedd22c75). **NO-GO for live activation.** This is an ordering manifest, not executable migrations or approval to deploy. No permanent schema, permissions, order or payment changes.
+
+## Ordered deployment slices (proposed)
+| Slice | Dependencies | Candidate / action | Promotion gate |
+|---|---|---|---|
+| 01 Security-only inventory visibility | Existing view/RLS | brands_inventory_visibility_security_DEPLOY_CANDIDATE.sql | Target-schema/ACL check; PostgREST and browser legacy reads; production approval. Keep independent of lifecycle. |
+| 02 Financial read model | Existing invoice evidence and shared financial summary | brands_invoice_lifecycle_projection_REVIEW_ONLY.sql | Replace hash-anchored review patch with explicit versioned definition; verify Accounts/XOS bindings, privacy, legacy mirror behavior and unpaid/partial cases. Provider live settlement still separate. |
+| 03 Stock integrity | 01, canonical inventory RPCs | brands_inventory_reservation_hardening_REVIEW_ONLY.sql; reservation-capacity and picking candidates; inventory ledger protection | True concurrent sessions, partial-pick math across legacy callers, documented shortfall handling, safe grants, direct write guards, receiving with new guards, migration compatibility. |
+| 04 Pilot foundation | 01–03, existing Brands quote/config and invoice functions | Durable private feature gate (default off), receipt and capability schemas, explicitly versioned authorization helpers | Authz matrix, cross-tenant, grant/revoke administration with audit, prevent self escalation, in-flight switch/revocation semantics, no automatic actor grants. |
+| 05 Activation and specification freeze | 04, valid financial authority | controlled_activation and accepted_specification_lock review files | Lock accepted inputs before activation, protect invoice fields and revision lineage, freeze only managed orders, controlled amendments or documented hold policy. |
+| 06 Procurement and receiving | 05 | purchase_draft, purchase_approval, supplier_confirmation, goods_receiving | Canonical supplier/PO and exact price/stock lineage, no duplicate purchase, independent approval, guarded receiving and concurrency. |
+| 07 Allocation, release, picking | 06, 03 | customer_allocation, production_release, stock_picking | Consistent lock order, exact grants, remove allocation replay dependency from release authorization, capacity checks, existing workflow regression. |
+| 08 Quality and fulfilment | 07 | quality_packing, fulfilment | Quality hold, independent packing/delivery, destination/recipient validation, exception handling. Single parcel only. |
+| 09 Staff and customer read models | 04–08, 02 | New staff lifecycle adapter and existing Accounts/XOS projection | Read-only first; scoped customer/staff fields, no supplier cost leakage; no duplicate checkout; browser tests. |
+| 10 Pilot release | All gates | Explicit operational go/no-go | Backup/restore proof, migration ledger parity, security advisors, monitoring, limited authorized tenants/staff and orders, incident response and rollback-by-disable. |
+
+## Integration evidence
+The consolidated script docs/sql/brands_integrated_deployment_rehearsal.sql executes a single BEGIN/ROLLBACK. It incorporates the previous full operational-permissions and immutable-specification rehearsal, isolated view ACL correction, reservation RPC hardening, stock-count guards and financial projection. Test-only switch rows and explicit grants exercise missing/off -> on -> off. Counts require an additional explicit count capability (14 total, including activation); existing elevated stock reviewer checks still apply. Protected count and pick tested after enrolment during picking; receiving occurs before those guards are installed/enrolled, so receiving with ledger protection is not demonstrated. The integrated private capacity diagnostic is still legacy full-reservation arithmetic; it must not be used for partial-pick business decisions. No concurrent session proof; no permanent deployment. No real provider payment or shipment.
+
+## Extraction requirements
+- Use explicit stable production names and static CREATE OR REPLACE definitions, not text-patching helper functions, test GUCs, rollback fixture IDs, is_test/excluded_from_reports checks, or broad privilege grants. Replace test-only conditions with explicit scoped managed-order enrollment and durable receipts, not simple deletion of the conditions.
+- Build migrations in a clean local restore using Supabase CLI migration tooling. Compare against remote migration ledger and target schema/hash/ACL before applying; keep the isolated security-only candidate separate. Preserve existing non-Brands paths; no automatic migration on feature-branch merge.
+- Persist feature switch off by default. Gate new mutations, but retain historical reads. Define in-flight transaction behavior and reconcile partially completed operations before reenable. The rehearsal demonstrates only sequential disable, not concurrent revocation. Existing guard must remain active after switch-off.
+- Rollout reversal: stop new actions, retain audit records, reconcile stock, PO and ledger; use compensating entries when required rather than deleting committed movements or rolling back genuine supplier/customer events. Never use the fixture rollback as a real-order recovery method.
+- Fresh backup and verified restore, separate staging apply, advisor review, legacy OPPS and Quick Solution browser regression, independent-session suite and explicit approval before any live activation.
+
+## Next deliverable
+Read-only OPPS manufacturing workspace/projection: list managed requests and lifecycle evidence, show blockers and permission-aware action availability, no mutation buttons until migrations and authorization contracts are signed off. Do not represent review-only RPCs as deployed. Production changes are not authorized by this manifest.
