@@ -1,0 +1,143 @@
+{
+  "project_ref": "tijiamrfnxrbitafiflj",
+  "scope": "current staging catalog only; not original SQL or production baseline",
+  "baseline": {
+    "rls": true,
+    "indexes": [
+      {
+        "hash": "c2c31476f9b32c34204240fecfeb6292",
+        "name": "shipping_methods_one_active_default_per_tenant"
+      },
+      {
+        "hash": "396dc4be6d855241c6aa6315243d407b",
+        "name": "shipping_methods_pkey"
+      },
+      {
+        "hash": "5d5e588a6563b16e66ebf8d529f030d2",
+        "name": "shipping_methods_tenant_active_idx"
+      },
+      {
+        "hash": "91a8c877981ce4b60743923626d78c5a",
+        "name": "shipping_methods_tenant_code_key"
+      }
+    ],
+    "policies": [
+      {
+        "name": "shipping_methods_staff_read",
+        "roles": [
+          "public"
+        ],
+        "command": "SELECT",
+        "check_hash": null,
+        "using_hash": "fdc761f8284a243d2b0d91facb47ac83"
+      }
+    ],
+    "functions": [
+      {
+        "args": "",
+        "hash": "ad080cbf7ac45f2c264c3753e15b4048",
+        "name": "_shipping_methods_touch",
+        "anon_execute": true,
+        "authenticated_execute": true
+      },
+      {
+        "args": "p_tenant_id uuid",
+        "hash": "b0aca88d327a10f23764ebc1e590e43a",
+        "name": "_shipping_staff_tenant",
+        "anon_execute": false,
+        "authenticated_execute": true
+      },
+      {
+        "args": "p_tenant_id uuid, p_method_id uuid, p_fallback_fee numeric, p_fallback_label text",
+        "hash": "001ed682ca54fab78a82494ac5210b10",
+        "name": "_xos_shipping_snapshot",
+        "anon_execute": false,
+        "authenticated_execute": true
+      },
+      {
+        "args": "p_tenant_id uuid",
+        "hash": "9d1c452093b7bfb1ad7e63074d1c1953",
+        "name": "admin_list_tenant_shipping_methods",
+        "anon_execute": false,
+        "authenticated_execute": true
+      },
+      {
+        "args": "p_tenant_id uuid, p_methods jsonb",
+        "hash": "4808df2e969ec2adc78eb4c4d7447b6f",
+        "name": "admin_set_tenant_shipping_methods",
+        "anon_execute": false,
+        "authenticated_execute": true
+      },
+      {
+        "args": "p_tenant_id uuid",
+        "hash": "4177f189431df6d6e07906f1d5bc8a3b",
+        "name": "get_tenant_shipping_methods",
+        "anon_execute": true,
+        "authenticated_execute": true
+      }
+    ],
+    "snapshots": [
+      {
+        "type": "numeric",
+        "table": "orders",
+        "column": "shipping_fee",
+        "nullable": "YES",
+        "default_hash": null
+      },
+      {
+        "type": "text",
+        "table": "orders",
+        "column": "shipping_method",
+        "nullable": "YES",
+        "default_hash": null
+      },
+      {
+        "type": "jsonb",
+        "table": "orders",
+        "column": "shipping_snapshot",
+        "nullable": "YES",
+        "default_hash": null
+      },
+      {
+        "type": "numeric",
+        "table": "xlab_orders",
+        "column": "shipping_fee",
+        "nullable": "YES",
+        "default_hash": "cfcd208495d565ef66e7dff9f98764da"
+      },
+      {
+        "type": "text",
+        "table": "xlab_orders",
+        "column": "shipping_method",
+        "nullable": "NO",
+        "default_hash": "86e751880b3791dd7c2efae188915799"
+      },
+      {
+        "type": "jsonb",
+        "table": "xlab_orders",
+        "column": "shipping_snapshot",
+        "nullable": "YES",
+        "default_hash": null
+      }
+    ],
+    "constraints": [
+      {
+        "hash": "4c6419b3704337bbfe50f018842a9ad3",
+        "name": "shipping_methods_pkey"
+      },
+      {
+        "hash": "1ccdb6e1381064188ed2c9691b61eb1a",
+        "name": "shipping_methods_price_check"
+      },
+      {
+        "hash": "c2117c33386420017144d531db1f7a9e",
+        "name": "shipping_methods_tenant_code_key"
+      },
+      {
+        "hash": "695f2bdba621667ae56a0544d2ad1ec2",
+        "name": "shipping_methods_tenant_id_fkey"
+      }
+    ],
+    "table_present": true
+  }
+}
