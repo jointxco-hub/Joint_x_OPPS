@@ -1,0 +1,11 @@
+# Shared Shipping S1 — historical gap disposition
+
+2026-11-30. Source search closed as unresolved, not recovered.
+
+Trinity operator transcript: original local worktree absent; OPPS-106, OPPS-Local-Test, desktop project folders and October OPPS Git mirror did not yield original file/commit references. Both October/November backup dumps were inspected offline with pg_restore. Staging TOC contains shipping_methods, six shipping functions, RLS, constraints, indexes, trigger and shipping snapshots; its historical ledger contains version 20260903090000 with no statements. Production backup ledger lacks that version and its TOC did not list the shipping S1 objects. These findings do not establish current production state.
+
+Current staging catalog fingerprint: shipping_current_staging_fingerprint_2026-11-30.json (6ea27ce22c89807e350a66c5bfc07c0b26010b87). Read-only comparator: shipping_schema_fingerprint_READ_ONLY.sql (9a3e42579e62243c2de1d2e7f590db30e117661f). Fingerprints include table presence/RLS, six function definitions and effective anon/authenticated EXECUTE, constraints, indexes, policy, and selected snapshot columns. They are partial structural fingerprints, not a behavioral/security certification. Anon execution on the public listing RPC and trigger function was observed; do not infer a data leak or change ACLs during recovery.
+
+Disposition: preserve the original staging ledger row as-is; record missing original source in the recovery index; do not fabricate a migration or mark it applied elsewhere. Privately extract schema-only SQL from the known staging dump and retain hashes, then compare the shipping objects against current staging and a clean restored baseline. Review actual dependency graph, function bodies, grants, triggers, policies, configuration and behavior before any prospective release. Never replay the full historical schema against a live target. The production backup differs: inspect current production separately only in an authorized release audit. Do not install S1 to production as a side effect of BRANDS.
+
+Remaining: private archive export and checksum verification, clean current staging restore, separate guarded SEC-01 installation approval/compatibility gates, permanent disabled-by-default BRANDS migrations. No ledger repairs, deployments, data changes or pilot activation.
