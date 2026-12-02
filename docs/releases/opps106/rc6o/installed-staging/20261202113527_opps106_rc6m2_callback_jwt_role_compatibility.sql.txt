@@ -1,0 +1,32 @@
+-- RC6-M2 staging-only. Preserve verified RC6-J payment logic; replace only two legacy JWT role lookups.
+SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout='30s';
+LOCK TABLE qr_payments.issuance_controls, qr_payments.live_gateway_policy, supabase_migrations.schema_migrations IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+DO $rc6m2$
+DECLARE r record; f pg_proc%rowtype; after_f pg_proc%rowtype; original text; patched text; old_expression constant text := 'current_setting(''request.jwt.claim.role'',true)'; old_claim text; old_claims text;
+BEGIN
+ IF current_database()<>'postgres' OR current_user<>'postgres' OR session_user<>'postgres' OR NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=current_user AND NOT rolsuper AND rolbypassrls) THEN RAISE EXCEPTION 'RC6M2 authority mismatch'; END IF;
+ IF (SELECT count(*) FROM supabase_migrations.schema_migrations)<>231 OR (SELECT max(version) FROM supabase_migrations.schema_migrations) IS DISTINCT FROM '20261202101903' OR (SELECT encode(sha256(convert_to(statements[1],'UTF8')),'hex') FROM supabase_migrations.schema_migrations WHERE version='20261202101903') IS DISTINCT FROM '400913811ccf0cf4e2fbda1f2e9ecfe4684d30362f9d498f1c6ca8394af66cd5' THEN RAISE EXCEPTION 'RC6M2 migration baseline mismatch'; END IF;
+ IF EXISTS(SELECT 1 FROM qr_payments.issuance_controls WHERE enabled) OR (SELECT count(*) FROM qr_payments.live_gateway_policy)<>1 OR NOT EXISTS(SELECT 1 FROM qr_payments.live_gateway_policy WHERE target_type='cafe_order' AND NOT enabled AND merchant_id IS NULL AND approved_at IS NULL AND approved_by IS NULL) THEN RAISE EXCEPTION 'RC6M2 issuance controls not disabled'; END IF;
+ old_claim:=current_setting('request.jwt.claim.role',true);
+ old_claims:=current_setting('request.jwt.claims',true);
+ PERFORM set_config('request.jwt.claim.role','',true);
+ PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+ IF auth.role() IS DISTINCT FROM 'service_role' OR coalesce(current_setting('request.jwt.claim.role',true),'')='service_role' THEN RAISE EXCEPTION 'RC6M2 JSON-only claim compatibility failed'; END IF;
+ PERFORM set_config('request.jwt.claims','{"role":"authenticated"}',true);
+ IF auth.role() IS DISTINCT FROM 'authenticated' THEN RAISE EXCEPTION 'RC6M2 role distinction failed'; END IF;
+ PERFORM set_config('request.jwt.claim.role',coalesce(old_claim,''),true);
+ PERFORM set_config('request.jwt.claims',coalesce(old_claims,''),true);
+ FOR r IN SELECT * FROM (VALUES ('public.qs_opps106_get_counter_qr_checkout_identity(uuid)','8c382e04a936333cdfccc8cc836382f7'),('public.qs_opps106_quarantine_verified_qr_capture(uuid,uuid,uuid,bigint,text,text)','65bfa46b66124d99568c62a83c3d83af')) AS v(signature,expected_hash) LOOP
+  SELECT * INTO STRICT f FROM pg_proc WHERE oid=to_regprocedure(r.signature);
+  original:=pg_get_functiondef(f.oid);
+  IF md5(original) IS DISTINCT FROM r.expected_hash OR (length(original)-length(replace(original,old_expression,'')))/length(old_expression)<>1 OR pg_get_userbyid(f.proowner)<>'postgres' OR NOT f.prosecdef OR f.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog']::text[] OR has_function_privilege('anon',f.oid,'EXECUTE') OR has_function_privilege('authenticated',f.oid,'EXECUTE') OR NOT has_function_privilege('service_role',f.oid,'EXECUTE') OR EXISTS(SELECT 1 FROM aclexplode(coalesce(f.proacl,acldefault('f',f.proowner))) a WHERE a.grantee=0) THEN RAISE EXCEPTION 'RC6M2 original authority/hash mismatch: %',r.signature; END IF;
+  patched:=replace(original,old_expression,'auth.role()');
+  EXECUTE patched;
+  SELECT * INTO STRICT after_f FROM pg_proc WHERE oid=f.oid;
+  IF pg_get_functiondef(f.oid) IS DISTINCT FROM patched OR after_f.proacl IS DISTINCT FROM f.proacl OR after_f.proowner IS DISTINCT FROM f.proowner OR after_f.prosecdef IS DISTINCT FROM f.prosecdef OR after_f.proconfig IS DISTINCT FROM f.proconfig OR after_f.provolatile IS DISTINCT FROM f.provolatile OR has_function_privilege('anon',f.oid,'EXECUTE') OR has_function_privilege('authenticated',f.oid,'EXECUTE') OR NOT has_function_privilege('service_role',f.oid,'EXECUTE') THEN RAISE EXCEPTION 'RC6M2 definition or authority drift: %',r.signature; END IF;
+ END LOOP;
+ IF EXISTS(SELECT 1 FROM qr_payments.issuance_controls WHERE enabled) OR EXISTS(SELECT 1 FROM qr_payments.live_gateway_policy WHERE enabled OR merchant_id IS NOT NULL OR approved_at IS NOT NULL OR approved_by IS NOT NULL) THEN RAISE EXCEPTION 'RC6M2 controls changed'; END IF;
+ RAISE NOTICE 'RC6M2: exactly two authorization expressions replaced; original ACLs and definitions otherwise preserved';
+END;
+$rc6m2$;
