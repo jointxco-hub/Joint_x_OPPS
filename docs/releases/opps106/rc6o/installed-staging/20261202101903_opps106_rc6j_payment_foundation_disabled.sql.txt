@@ -1,0 +1,2653 @@
+-- RC6-J: authorized staging-only installation, project tijiamrfnxrbitafiflj.
+-- Verified candidate SHA256 88e08deda3bdbeaab90cd437ec8ea749de1e53c37f31975f313ae47cd6418564.
+-- RC6-I checkpoint SHA256 369075c0ac504e5cb85f874f3f1abaa5245af08795336dd732c28fdaf3a783e0.
+-- Migration endpoint owns transaction and ledger. No activation or production use.
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='90s';
+LOCK TABLE public.tenants, public.orders, public.transactions, public.opps_invoices, public.opps_invoice_items, commerce.service_orders, commerce.service_order_payments, commerce.service_order_items, commerce.service_product_configs, qr_payments.issuance_controls, qr_payments.payment_requests, qr_payments.noncomplete_events, qr_payments.payment_exceptions, qr_payments.unmatched_captures, supabase_migrations.schema_migrations IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+DO $rc6j_gate$
+BEGIN
+ IF current_database()<>'postgres' OR current_user<>'postgres' OR session_user<>'postgres' OR NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=current_user AND NOT rolsuper AND rolbypassrls) THEN RAISE EXCEPTION 'RC6J authority mismatch'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND datname=current_database() AND backend_type='client backend' AND xact_start IS NOT NULL AND state IS DISTINCT FROM 'idle') THEN RAISE EXCEPTION 'RC6J concurrent client transaction'; END IF;
+ IF (SELECT count(*) FROM supabase_migrations.schema_migrations)<>230 OR (SELECT max(version) FROM supabase_migrations.schema_migrations) IS DISTINCT FROM '20261202072115' OR (SELECT md5(string_agg(version||'|'||coalesce(name,''),E'\n' ORDER BY version)) FROM supabase_migrations.schema_migrations WHERE version<>'20261202072115') IS DISTINCT FROM '8712dafe4f8f64112d2ccaf5065f97c9' OR (SELECT encode(sha256(convert_to(statements[1],'UTF8')),'hex') FROM supabase_migrations.schema_migrations WHERE version='20261202072115') IS DISTINCT FROM '01cb5a455cd5c2d96b4d0b13c4d729115fa0e21ba2ad94eb8f5e408f4312a93d' THEN RAISE EXCEPTION 'RC6J ledger drift'; END IF;
+END;
+$rc6j_gate$;
+CREATE TEMP TABLE rc6j_data(relation_name text PRIMARY KEY,row_count bigint NOT NULL,fingerprint text NOT NULL) ON COMMIT DROP;
+DO $rc6j_capture$
+DECLARE r record; n bigint; h text;
+BEGIN
+ FOR r IN SELECT format('%I.%I',ns.nspname,c.relname) relation_name FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname IN ('public','commerce','qr_payments','inventory_operations_private','supabase_migrations') AND c.relkind IN ('r','p') ORDER BY 1 LOOP
+  EXECUTE format('SELECT count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),'','' ORDER BY md5(to_jsonb(t)::text)),'''')) FROM %s t',r.relation_name) INTO n,h;
+  INSERT INTO pg_temp.rc6j_data VALUES(r.relation_name,n,h);
+ END LOOP;
+ IF (SELECT count(*) FROM pg_temp.rc6j_data)<>178 THEN RAISE EXCEPTION 'RC6J data inventory drift'; END IF;
+END;
+$rc6j_capture$;
+CREATE TEMP VIEW rc6j_brands_current AS SELECT ns.nspname schema_name,p.proname function_name,pg_get_function_identity_arguments(p.oid) args,md5(pg_get_functiondef(p.oid)) definition_hash,pg_get_userbyid(p.proowner) owner_name,p.prosecdef security_definer,p.proacl::text acl FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace WHERE p.prokind IN ('f','p') AND ns.nspname IN ('public','commerce','inventory_operations_private') AND p.proname IN ('_shipping_staff_tenant','admin_get_brands_stock_preparation','apply_invoice_order_sync','duplicate_order_line_with_snapshots','get_invoice_order_production_conflicts','inventory_consume_reservation','inventory_consume_reservation_v2','inventory_recalculate_line_reservations','inventory_release_reservation','inventory_reserve_variant','rc1c_guard_variant_balance','rc1e_guard_snapshot_links','sync_order_inventory_movements');
+CREATE TEMP TABLE rc6j_brands ON COMMIT DROP AS SELECT * FROM pg_temp.rc6j_brands_current;
+CREATE TEMP VIEW rc6j_views_current AS SELECT ns.nspname schema_name,c.relname view_name,md5(pg_get_viewdef(c.oid)) definition_hash,pg_get_userbyid(c.relowner) owner_name,c.reloptions::text options,c.relacl::text acl FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname IN ('public','commerce','qr_payments','inventory_operations_private') AND c.relkind IN ('v','m');
+CREATE TEMP TABLE rc6j_views ON COMMIT DROP AS SELECT * FROM pg_temp.rc6j_views_current;
+DO $rc6j_brands_gate$
+BEGIN
+ IF (SELECT count(*) FROM pg_temp.rc6j_brands)<>13 THEN RAISE EXCEPTION 'RC6J Brands function inventory mismatch'; END IF;
+END;
+$rc6j_brands_gate$;
+-- OPPS106 RC4-J STAGING FOUNDATION REVIEW ONLY
+-- NOT FOR HOSTED OR PRODUCTION DEPLOYMENT
+
+SET LOCAL lock_timeout='3s';
+
+DO $hosted_preflight$
+DECLARE
+    r record;
+    v_oid oid;
+BEGIN
+    IF current_database()<>'postgres'
+       OR current_user<>'postgres'
+    THEN
+        RAISE EXCEPTION 'HOSTED_AUTHORITY_MISMATCH';
+    END IF;
+
+    FOR r IN
+        SELECT * FROM (
+            VALUES
+            (
+                'commerce.qs_apply_payfast_payment(uuid,numeric,text,jsonb)',
+                '9a821331d43afcd04304afd758de163d'
+            ),
+            (
+                'commerce.qs_project_manual_receipt(uuid)',
+                '6b88dc9a40cb67a9259d05403281eef0'
+            ),
+            (
+                'public.apply_invoice_payfast_payment(uuid,numeric,text,jsonb)',
+                'b2315a4880b9ea1220b69116e0761f5d'
+            ),
+            (
+                'public.enforce_workspace_order_update_scope()',
+                '3fb458ca33a6d6140c13609b20ee1645'
+            ),
+            (
+                'public.qs_opps106_settle_counter_qr(uuid,uuid,uuid,bigint,text,jsonb)',
+                'c0c0a5c924fc0899dc0c840251046a1a'
+            ),
+            (
+                'commerce.qs_project_invoice_receipts(uuid)',
+                'bc3cc9f496f132462aabb1dace20db2f'
+            ),
+            (
+                'commerce.qs_opps106_classify_sandbox_handoff(uuid,uuid)',
+                '4050e9afe4c68c8005867ac448e88076'
+            ),
+            (
+                'commerce.qs_opps106_verified_sandbox_qr_link(uuid,uuid)',
+                'c4261ca820086ad3bcff302ef5af7897'
+            ),
+            (
+                'public.qs_opps106_quarantine_verified_qr_capture(uuid,uuid,uuid,bigint,text,text)',
+                'dd8d46f799d967c33deb913764647ed7'
+            )
+        ) AS v(signature,expected_hash)
+    LOOP
+        v_oid:=to_regprocedure(r.signature);
+
+        IF v_oid IS NULL
+           OR md5(pg_get_functiondef(v_oid))
+               IS DISTINCT FROM r.expected_hash
+        THEN
+            RAISE EXCEPTION
+                'HOSTED_BASELINE_DRIFT: %',r.signature;
+        END IF;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_proc
+            WHERE oid=v_oid
+              AND pg_get_userbyid(proowner)='postgres'
+              AND prosecdef
+        ) THEN
+            RAISE EXCEPTION
+                'HOSTED_FUNCTION_AUTHORITY_DRIFT: %',r.signature;
+        END IF;
+    END LOOP;
+
+    RAISE NOTICE
+        'PASS RC6-B1: All nine hosted function definitions verified';
+END
+$hosted_preflight$;
+
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='60s';
+DO $guard$
+BEGIN
+    IF current_database()<>'postgres'
+       OR current_user<>'postgres'
+       OR NOT EXISTS (
+           SELECT 1 FROM public.tenants
+           WHERE slug='quick-solution'
+             AND id='44ceb817-1a37-4fb4-8869-0b0d90a37ab3'::uuid
+       )
+       OR to_regclass(
+           'commerce.opps106_legacy_capture_reviews'
+       ) IS NOT NULL
+       OR to_regclass(
+           'qr_payments.live_gateway_policy'
+       ) IS NOT NULL
+       OR to_regclass(
+           'qr_payments.opps106_callback_observations'
+       ) IS NOT NULL
+       OR EXISTS (
+           SELECT 1
+           FROM qr_payments.issuance_controls
+           WHERE enabled
+       )
+       OR EXISTS (
+           SELECT 1
+           FROM qr_payments.payment_requests
+           WHERE checkout_environment='live'
+              OR gateway_environment='live'
+       )
+       OR md5(pg_get_functiondef(
+           'commerce.qs_project_manual_receipt(uuid)'::regprocedure
+       ))<>'6b88dc9a40cb67a9259d05403281eef0'
+       OR md5(pg_get_functiondef(
+           'public.apply_invoice_payfast_payment(uuid,numeric,text,jsonb)'::regprocedure
+       ))<>'b2315a4880b9ea1220b69116e0761f5d'
+       OR md5(pg_get_functiondef(
+           'public.enforce_workspace_order_update_scope()'::regprocedure
+       ))<>'3fb458ca33a6d6140c13609b20ee1645'
+    THEN
+        RAISE EXCEPTION 'STAGING_BASELINE_MISMATCH';
+    END IF;
+
+    RAISE NOTICE 'PASS J1: Staging baseline verified';
+END
+$guard$;
+
+SET LOCAL ROLE postgres;
+
+CREATE TABLE qr_payments.live_gateway_policy (
+    target_type text PRIMARY KEY,
+    merchant_id text,
+    enabled boolean NOT NULL DEFAULT false,
+    approved_at timestamptz,
+    approved_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+
+    CHECK (
+        NOT enabled OR (
+            merchant_id IS NOT NULL
+            AND approved_at IS NOT NULL
+            AND approved_by IS NOT NULL
+        )
+    ),
+
+    CHECK (
+        merchant_id IS NULL
+        OR merchant_id ~ '^[0-9]{6,20}$'
+    )
+);
+
+ALTER TABLE qr_payments.live_gateway_policy
+ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE qr_payments.live_gateway_policy
+FROM PUBLIC,anon,authenticated,service_role;
+
+INSERT INTO qr_payments.live_gateway_policy(
+    target_type,enabled
+) VALUES ('cafe_order',false);
+
+CREATE TABLE qr_payments.opps106_callback_observations (
+    gateway_payment_id text NOT NULL
+        CHECK (length(gateway_payment_id) BETWEEN 1 AND 180),
+    event_status text NOT NULL
+        CHECK (event_status IN (
+            'complete','failed','cancelled'
+        )),
+    claimed_request_id uuid NOT NULL,
+    claimed_order_id uuid NOT NULL,
+    claimed_tenant_id uuid NOT NULL,
+    amount_cents bigint NOT NULL
+        CHECK (amount_cents>0),
+    first_seen_at timestamptz NOT NULL DEFAULT now(),
+
+    PRIMARY KEY (
+        gateway_payment_id,
+        event_status,
+        claimed_request_id,
+        claimed_order_id,
+        claimed_tenant_id,
+        amount_cents
+    )
+);
+
+ALTER TABLE qr_payments.opps106_callback_observations
+ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE
+    qr_payments.opps106_callback_observations
+FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION qr_payments.opps106_observe_callback(p_ref text, p_status text, p_request uuid, p_order uuid, p_tenant uuid, p_cents bigint)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE
+    v_changed boolean;
+BEGIN
+    -- Called only after order and QR locks are acquired.
+    -- Shared with the established reference lock.
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(
+            'jointx:payfast:'||btrim(p_ref),0
+        )
+    );
+
+    SELECT EXISTS (
+        SELECT 1
+        FROM qr_payments.opps106_callback_observations e
+        WHERE e.gateway_payment_id=btrim(p_ref)
+          AND e.event_status=p_status
+          AND (
+              e.claimed_request_id IS DISTINCT FROM p_request
+              OR e.claimed_order_id IS DISTINCT FROM p_order
+              OR e.claimed_tenant_id IS DISTINCT FROM p_tenant
+              OR e.amount_cents IS DISTINCT FROM p_cents
+          )
+    ) OR EXISTS (
+        SELECT 1
+        FROM qr_payments.noncomplete_events e
+        WHERE e.gateway_payment_id=btrim(p_ref)
+          AND e.event_status=p_status
+          AND (
+              e.claimed_request_id IS DISTINCT FROM p_request
+              OR e.claimed_order_id IS DISTINCT FROM p_order
+              OR e.claimed_tenant_id IS DISTINCT FROM p_tenant
+              OR e.amount_cents IS DISTINCT FROM p_cents
+          )
+    ) INTO v_changed;
+
+    INSERT INTO qr_payments.opps106_callback_observations (
+        gateway_payment_id,event_status,
+        claimed_request_id,claimed_order_id,
+        claimed_tenant_id,amount_cents
+    )
+    VALUES (
+        btrim(p_ref),p_status,
+        p_request,p_order,p_tenant,p_cents
+    )
+    ON CONFLICT DO NOTHING;
+
+    RETURN v_changed;
+END
+$function$;
+REVOKE ALL ON FUNCTION qr_payments.opps106_observe_callback(text,text,uuid,uuid,uuid,bigint) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION public.qs_opps106_quarantine_verified_qr_capture(p_request_id uuid, p_order_id uuid, p_tenant_id uuid, p_amount_cents bigint, p_pf_payment_id text, p_reason text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare v qr_payments.payment_requests%rowtype;
+  v_order uuid;
+  v_ref text:=nullif(btrim(coalesce(p_pf_payment_id,'')),'');
+begin
+ if coalesce(current_setting('request.jwt.claim.role',true),'')<>'service_role'
+    and session_user not in ('postgres','supabase_admin')
+ then raise exception using errcode='42501',message='Trusted backend required';end if;
+ if p_request_id is null or p_order_id is null or p_tenant_id is null
+   or p_amount_cents is null or p_amount_cents<=0
+   or v_ref is null or length(v_ref)>180
+   or p_reason is null
+   or p_reason not in (
+       'QR_CHECKOUT_PROVENANCE_REVIEW',
+       'GATEWAY_PROVENANCE_MISMATCH',
+       'CAPTURE_REQUIRES_RECONCILIATION'
+   )
+ then return jsonb_build_object('ok',false,'reason','INVALID_IDENTITY');end if;
+ -- Match canonical order -> QR lock order used by issuer and settlement.
+ select so.id into v_order from commerce.service_orders so
+ where so.id=p_order_id and so.tenant_id=p_tenant_id for update;
+ select * into v from qr_payments.payment_requests
+ where id=p_request_id for update;
+ perform qr_payments.opps106_observe_callback(
+     v_ref,'complete',p_request_id,
+     p_order_id,p_tenant_id,p_amount_cents
+ );
+
+ if v_order is null or v.id is null
+    or v.target_type<>'cafe_order'
+    or v.tenant_id is distinct from p_tenant_id
+    or v.target_id is distinct from p_order_id
+ then
+   insert into qr_payments.unmatched_captures(
+     gateway_payment_id,claimed_request_id,claimed_tenant_id,claimed_target_id,
+     claimed_type,amount_cents,reason
+   ) values(
+     v_ref,p_request_id::text,p_tenant_id::text,p_order_id::text,
+     'cafe_order',p_amount_cents,'QR_IDENTITY_MISMATCH'
+   ) on conflict(gateway_payment_id) do nothing;
+
+    if not found and not exists (
+      select 1
+      from qr_payments.unmatched_captures u
+      where u.gateway_payment_id=v_ref
+        and u.amount_cents=p_amount_cents
+        and u.claimed_request_id=p_request_id::text
+        and u.claimed_tenant_id=p_tenant_id::text
+        and u.claimed_target_id=p_order_id::text
+        and u.claimed_type='cafe_order'
+        and u.reason='QR_IDENTITY_MISMATCH'
+    ) then
+      return jsonb_build_object(
+        'ok',false,
+        'status','review_required',
+        'reason','CAPTURE_REPLAY_CONFLICT'
+      );
+    end if;
+ else
+   insert into qr_payments.payment_exceptions(
+     payment_request_id,gateway_payment_id,reason,amount_cents
+   ) values(p_request_id,v_ref,p_reason,p_amount_cents)
+   on conflict(payment_request_id,gateway_payment_id,reason) do nothing;
+
+    if not found and not exists (
+      select 1
+      from qr_payments.payment_exceptions e
+      where e.payment_request_id=p_request_id
+        and e.gateway_payment_id=v_ref
+        and e.reason=p_reason
+        and e.amount_cents=p_amount_cents
+    ) then
+      return jsonb_build_object(
+        'ok',false,
+        'status','review_required',
+        'reason','CAPTURE_REPLAY_CONFLICT'
+      );
+    end if;
+ end if;
+ return jsonb_build_object('ok',true,'status','review_required');
+end $function$;
+REVOKE ALL ON FUNCTION public.qs_opps106_quarantine_verified_qr_capture(uuid,uuid,uuid,bigint,text,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.qs_opps106_quarantine_verified_qr_capture(uuid,uuid,uuid,bigint,text,text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.qs_opps106_record_noncomplete_review(p_request_id uuid, p_order_id uuid, p_tenant_id uuid, p_amount_cents bigint, p_pf_payment_id text, p_status text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE
+    v_ref text := nullif(btrim(p_pf_payment_id),'');
+    v_changed boolean;
+BEGIN
+    IF coalesce(auth.jwt()->>'role','')<>'service_role'
+       AND session_user NOT IN ('postgres','supabase_admin')
+    THEN
+        RAISE EXCEPTION USING
+            errcode='42501',
+            message='Trusted backend required';
+    END IF;
+
+    IF p_request_id IS NULL
+       OR p_order_id IS NULL
+       OR p_tenant_id IS NULL
+       OR p_amount_cents IS NULL
+       OR p_amount_cents<=0
+       OR v_ref IS NULL
+       OR length(v_ref)>180
+       OR p_status IS NULL
+       OR p_status NOT IN ('failed','cancelled')
+    THEN
+        RETURN jsonb_build_object(
+            'ok',false,
+            'reason','INVALID_INPUT'
+        );
+    END IF;
+
+    PERFORM 1 FROM commerce.service_orders
+    WHERE id=p_order_id FOR UPDATE;
+
+    PERFORM 1 FROM qr_payments.payment_requests
+    WHERE id=p_request_id FOR UPDATE;
+
+    v_changed:=qr_payments.opps106_observe_callback(
+        v_ref,p_status,p_request_id,
+        p_order_id,p_tenant_id,p_amount_cents
+    );
+
+    IF v_changed AND NOT EXISTS (
+        SELECT 1 FROM qr_payments.noncomplete_events e
+        WHERE e.gateway_payment_id=v_ref
+          AND e.event_status=p_status
+          AND e.claimed_request_id=p_request_id
+          AND e.claimed_order_id=p_order_id
+          AND e.claimed_tenant_id=p_tenant_id
+          AND e.amount_cents=p_amount_cents
+    ) THEN
+        RETURN jsonb_build_object(
+            'ok',false,
+            'reason','NONCOMPLETE_REPLAY_CONFLICT'
+        );
+    END IF;
+
+    INSERT INTO qr_payments.noncomplete_events (
+        gateway_payment_id,
+        event_status,
+        claimed_request_id,
+        claimed_order_id,
+        claimed_tenant_id,
+        amount_cents,
+        handling
+    )
+    VALUES (
+        v_ref,p_status,p_request_id,p_order_id,
+        p_tenant_id,p_amount_cents,'mismatched'
+    )
+    ON CONFLICT (
+        gateway_payment_id,event_status,claimed_request_id
+    ) DO NOTHING;
+
+    IF NOT FOUND AND NOT EXISTS (
+        SELECT 1
+        FROM qr_payments.noncomplete_events e
+        WHERE e.gateway_payment_id=v_ref
+          AND e.event_status=p_status
+          AND e.claimed_request_id=p_request_id
+          AND e.claimed_order_id=p_order_id
+          AND e.claimed_tenant_id=p_tenant_id
+          AND e.amount_cents=p_amount_cents
+    )
+    THEN
+        RETURN jsonb_build_object(
+            'ok',false,
+            'reason','NONCOMPLETE_REPLAY_CONFLICT'
+        );
+    END IF;
+
+    RETURN jsonb_build_object(
+        'ok',true,
+        'status','review_required'
+    );
+END
+$function$;
+REVOKE ALL ON FUNCTION public.qs_opps106_record_noncomplete_review(uuid,uuid,uuid,bigint,text,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.qs_opps106_record_noncomplete_review(uuid,uuid,uuid,bigint,text,text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.qs_opps106_record_counter_qr_noncomplete_live_candidate(p_request_id uuid, p_order_id uuid, p_tenant_id uuid, p_amount_cents bigint, p_pf_payment_id text, p_status text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+  v_order commerce.service_orders%rowtype;
+  v_request qr_payments.payment_requests%rowtype;
+  v_intent commerce.service_order_payments%rowtype;
+  v_handling text;
+  v_changed boolean;
+  v_previous qr_payments.noncomplete_events%rowtype;
+begin
+  if coalesce(auth.role(),'')<>'service_role'
+     and session_user not in ('postgres','supabase_admin')
+  then raise exception using errcode='42501',message='Trusted backend required';end if;
+  if p_request_id is null or p_order_id is null or p_tenant_id is null
+    or p_amount_cents is null or p_amount_cents<=0
+    or p_status is null
+    or p_status not in ('failed','cancelled')
+    or length(btrim(p_pf_payment_id))>180
+    or nullif(btrim(p_pf_payment_id),'') is null then
+    return jsonb_build_object('ok',false,'reason','INVALID_INPUT');end if;
+
+  -- Same order -> QR row lock discipline as issue and settle.
+  select * into v_order from commerce.service_orders
+   where id=p_order_id for update;
+  select * into v_request from qr_payments.payment_requests
+   where id=p_request_id for update;
+
+  v_changed:=qr_payments.opps106_observe_callback(
+      p_pf_payment_id,p_status,
+      p_request_id,p_order_id,p_tenant_id,p_amount_cents
+  );
+
+  select * into v_previous
+  from qr_payments.noncomplete_events e
+  where e.gateway_payment_id=btrim(p_pf_payment_id)
+    and e.event_status=p_status
+    and e.claimed_request_id=p_request_id
+    and e.claimed_order_id=p_order_id
+    and e.claimed_tenant_id=p_tenant_id
+    and e.amount_cents=p_amount_cents;
+
+  if found then
+    return jsonb_build_object(
+      'ok',true,
+      'status',case
+        when v_previous.handling='mismatched'
+        then 'review_required'
+        else 'replayed'
+      end
+    );
+  end if;
+
+  if v_changed then
+    return jsonb_build_object(
+      'ok',false,
+      'status','review_required',
+      'reason','NONCOMPLETE_REPLAY_CONFLICT'
+    );
+  end if;
+
+  if v_order.id is null or v_request.id is null
+    or v_order.tenant_id<>p_tenant_id or v_request.tenant_id<>p_tenant_id
+    or v_request.target_type<>'cafe_order'
+    or v_request.checkout_environment is distinct from 'live'
+    or v_request.checkout_merchant_id is null
+    or not exists(select 1 from qr_payments.live_gateway_policy cfg
+       where cfg.target_type='cafe_order' and cfg.merchant_id is not null
+         and cfg.merchant_id=v_request.checkout_merchant_id
+         and cfg.approved_at is not null)
+    or v_request.target_id<>p_order_id
+    or v_request.amount_cents<>p_amount_cents
+    or round(v_order.total_amount*100)<>p_amount_cents
+  then
+    v_handling:='mismatched';
+  elsif v_request.status='settled' then
+    v_handling:='already_settled';
+  else
+    select * into v_intent from commerce.service_order_payments
+    where id=v_request.checkout_intent_id
+      and service_order_id=p_order_id and tenant_id=p_tenant_id
+      and provider='payfast';
+    if v_intent.id is null or
+      round(v_intent.amount*100)<>p_amount_cents or
+      v_request.checkout_started_at is null or
+      v_request.checkout_started_at>v_request.expires_at or
+      v_intent.status<>'pending'
+    then v_handling:='late_or_stale';
+    else
+      update commerce.service_order_payments
+       set status=p_status,updated_at=now()
+       where id=v_intent.id and status='pending';
+      if v_request.status='active' then
+        update qr_payments.payment_requests
+          set status='revoked',checkout_url=null,updated_at=now()
+          where id=v_request.id;
+      end if;
+      v_handling:='closed';
+    end if;
+  end if;
+
+  -- Record even mismatched/orphan events, without customer PII.
+  -- Unique identity guarantees repeated delivery cannot create more rows.
+  insert into qr_payments.noncomplete_events
+    (gateway_payment_id,event_status,claimed_request_id,claimed_order_id,
+     claimed_tenant_id,amount_cents,handling)
+  values (btrim(p_pf_payment_id),p_status,p_request_id,p_order_id,
+     p_tenant_id,p_amount_cents,v_handling)
+  on conflict(gateway_payment_id,event_status,claimed_request_id) do nothing;
+
+  return jsonb_build_object('ok',true,'status',v_handling);
+end
+$function$;
+REVOKE ALL ON FUNCTION public.qs_opps106_record_counter_qr_noncomplete_live_candidate(uuid,uuid,uuid,bigint,text,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.qs_opps106_record_counter_qr_noncomplete_live_candidate(uuid,uuid,uuid,bigint,text,text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.qs_opps106_settle_counter_qr_live_candidate(p_request_id uuid, p_order_id uuid, p_tenant_id uuid, p_amount_cents bigint, p_pf_payment_id text, p_raw_itn jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+  v_order commerce.service_orders%rowtype;
+  v_request qr_payments.payment_requests%rowtype;
+  v_intent commerce.service_order_payments%rowtype;
+  v_paid commerce.service_order_payments%rowtype;
+  v_result jsonb;
+  v_reason text;
+  v_conflict_constraint text;
+  v_changed_claim boolean;
+begin
+  if coalesce(auth.role(),'')<>'service_role' and session_user not in ('postgres','supabase_admin')
+  then raise exception using errcode='42501',message='Trusted backend required';end if;
+  if p_request_id is null or p_order_id is null or p_tenant_id is null
+    or p_amount_cents is null or p_amount_cents<=0
+    or length(btrim(p_pf_payment_id))>180
+    or nullif(btrim(p_pf_payment_id),'') is null then
+    return jsonb_build_object('ok',false,'reason','INVALID_IDENTITY');
+  end if;
+
+  -- Lock order then QR, consistent with issuance and scan initiator.
+  select * into v_order from commerce.service_orders where id=p_order_id for update;
+  select * into v_request from qr_payments.payment_requests r
+    where r.id=p_request_id for update;
+  v_changed_claim:=qr_payments.opps106_observe_callback(
+      p_pf_payment_id,'complete',p_request_id,
+      p_order_id,p_tenant_id,p_amount_cents
+  );
+
+  if v_request.id is null or v_order.id is null or v_request.tenant_id<>p_tenant_id
+    or v_request.target_id<>p_order_id or v_request.target_type<>'cafe_order'
+    or v_order.tenant_id<>p_tenant_id or v_request.amount_cents<>p_amount_cents
+    or round(v_order.total_amount*100)<>p_amount_cents
+  then
+    insert into qr_payments.unmatched_captures
+      (gateway_payment_id,claimed_request_id,claimed_tenant_id,claimed_target_id,
+       claimed_type,amount_cents,reason)
+    values (btrim(p_pf_payment_id),p_request_id::text,p_tenant_id::text,
+      p_order_id::text,'cafe_order',p_amount_cents,'QR_IDENTITY_MISMATCH')
+    on conflict(gateway_payment_id) do nothing;
+    return jsonb_build_object('ok',true,'status','review_required');
+  end if;
+
+  if v_request.checkout_environment is distinct from 'live'
+    or v_request.checkout_merchant_id is distinct from p_raw_itn->>'merchant_id'
+    or v_request.checkout_gateway_reference is distinct from p_raw_itn->>'m_payment_id'
+    or v_request.checkout_contract_version is distinct from 'jointx_qr_v2'
+    or p_raw_itn->>'payment_status' is distinct from 'COMPLETE'
+    or not exists (
+      select 1 from qr_payments.live_gateway_policy cfg
+      where cfg.target_type='cafe_order' and cfg.merchant_id is not null
+        and cfg.merchant_id=v_request.checkout_merchant_id
+        and cfg.approved_at is not null)
+  then
+    insert into qr_payments.payment_exceptions
+       (payment_request_id,gateway_payment_id,reason,amount_cents)
+    values(p_request_id,btrim(p_pf_payment_id),'GATEWAY_PROVENANCE_MISMATCH',p_amount_cents)
+    on conflict(payment_request_id,gateway_payment_id,reason) do nothing;
+    return jsonb_build_object('ok',true,'status','review_required');
+  end if;
+  -- OPPS106: Serialize claims to the same PayFast reference
+  -- across different Cafe orders.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(
+      'jointx:payfast:'||btrim(p_pf_payment_id),0
+    )
+  );
+
+  -- The canonical receipt must never be reassigned.
+  -- Preserve the conflicting claim for Finance review.
+  if exists (
+    select 1
+    from commerce.service_order_payments existing
+    where existing.provider='payfast'
+      and existing.pf_payment_id=btrim(p_pf_payment_id)
+      and (
+        existing.service_order_id is distinct from p_order_id
+        or existing.tenant_id is distinct from p_tenant_id
+      )
+  ) then
+    return public.qs_opps106_quarantine_verified_qr_capture(
+      p_request_id,p_order_id,p_tenant_id,
+      p_amount_cents,btrim(p_pf_payment_id),
+      'CAPTURE_REQUIRES_RECONCILIATION'
+    );
+  end if;
+
+  if v_request.status='settled' then
+    if v_request.gateway_payment_id=btrim(p_pf_payment_id) then
+      return jsonb_build_object('ok',true,'status','replayed'); end if;
+    insert into qr_payments.payment_exceptions
+      (payment_request_id,gateway_payment_id,reason,amount_cents)
+    values (p_request_id,btrim(p_pf_payment_id),'ADDITIONAL_CAPTURE',p_amount_cents)
+    on conflict(payment_request_id,gateway_payment_id,reason) do nothing;
+    return jsonb_build_object('ok',true,'status','review_required');
+  end if;
+
+  -- Previously quarantined or contradictory capture claims
+  -- cannot become automatically creditable on a changed retry.
+
+  if v_changed_claim
+     or exists (
+       select 1 from qr_payments.payment_exceptions e
+       where e.gateway_payment_id=btrim(p_pf_payment_id)
+     )
+     or exists (
+       select 1 from qr_payments.unmatched_captures e
+       where e.gateway_payment_id=btrim(p_pf_payment_id)
+     )
+  then
+    return public.qs_opps106_quarantine_verified_qr_capture(
+        p_request_id,p_order_id,p_tenant_id,
+        p_amount_cents,btrim(p_pf_payment_id),
+        'CAPTURE_REQUIRES_RECONCILIATION'
+    );
+  end if;
+
+  -- Require trusted, persisted checkout identity before any new receipt.
+  if v_request.checkout_environment is distinct from 'live'
+     or v_request.checkout_merchant_id is null
+     or v_request.checkout_merchant_id is distinct from p_raw_itn->>'merchant_id'
+     or v_request.checkout_gateway_reference is distinct from p_raw_itn->>'m_payment_id'
+     or v_request.checkout_contract_version is distinct from 'jointx_qr_v2'
+     or p_raw_itn->>'payment_status' is distinct from 'COMPLETE'
+     or p_raw_itn->>'custom_str2' is distinct from 'jointx_qr_v1'
+  then
+    insert into qr_payments.payment_exceptions
+      (payment_request_id,gateway_payment_id,reason,amount_cents)
+    values(p_request_id,btrim(p_pf_payment_id),'QR_CHECKOUT_PROVENANCE_REVIEW',p_amount_cents)
+    on conflict(payment_request_id,gateway_payment_id,reason) do nothing;
+    return jsonb_build_object('ok',true,'status','review_required');
+  end if;
+  select * into v_intent from commerce.service_order_payments
+  where id=v_request.checkout_intent_id and tenant_id=p_tenant_id
+    and service_order_id=p_order_id and provider='payfast';
+
+  -- Verified late/changed captures MUST remain auditable, not credited blindly.
+  if v_request.checkout_started_at is null
+    or v_request.checkout_started_at>v_request.expires_at
+    or v_request.checkout_started_at>clock_timestamp()
+    or clock_timestamp()>v_request.checkout_started_at+interval '60 minutes'
+    or v_request.status<>'active'
+    or v_intent.id is null or v_intent.status<>'pending'
+    or round(v_intent.amount*100)<>p_amount_cents
+    or v_order.payment_status not in ('unpaid','pending')
+    or v_order.status in ('cancelled','completed')
+    or exists(select 1 from commerce.service_order_payments p
+       where p.service_order_id=p_order_id and p.tenant_id=p_tenant_id
+         and p.status='completed')
+  then
+    insert into qr_payments.payment_exceptions
+      (payment_request_id,gateway_payment_id,reason,amount_cents)
+    values(p_request_id,btrim(p_pf_payment_id),'CAPTURE_REQUIRES_RECONCILIATION',p_amount_cents)
+    on conflict(payment_request_id,gateway_payment_id,reason) do nothing;
+    if v_request.status='active' then
+      update qr_payments.payment_requests
+      set status='revoked',checkout_url=null,updated_at=now()
+      where id=p_request_id;
+    end if;
+    return jsonb_build_object('ok',true,'status','review_required');
+  end if;
+
+  -- Canonical Caf?? ledger updates and linked OPPS projection remain inside
+  -- THIS transaction, not after a separate API call.
+  begin
+    v_result := commerce.qs_apply_payfast_payment(p_order_id,
+      p_amount_cents::numeric/100,btrim(p_pf_payment_id),
+      coalesce(p_raw_itn,'{}'::jsonb));
+
+  exception when unique_violation then
+
+    get stacked diagnostics
+      v_conflict_constraint=CONSTRAINT_NAME;
+
+    -- Only handle the known gateway-reference collision.
+    -- Unrelated database constraint failures must propagate.
+    if v_conflict_constraint is distinct from
+       'uq_qs_service_order_payments_pf'
+    then
+      raise;
+    end if;
+
+    if not exists (
+      select 1
+      from commerce.service_order_payments existing
+      where existing.provider='payfast'
+        and existing.pf_payment_id=btrim(p_pf_payment_id)
+        and (
+          existing.service_order_id is distinct from p_order_id
+          or existing.tenant_id is distinct from p_tenant_id
+        )
+    ) then
+      raise;
+    end if;
+
+    return public.qs_opps106_quarantine_verified_qr_capture(
+      p_request_id,p_order_id,p_tenant_id,
+      p_amount_cents,btrim(p_pf_payment_id),
+      'CAPTURE_REQUIRES_RECONCILIATION'
+    );
+  end;
+
+  -- Handle a competing writer that committed before
+  -- the canonical recorder attempted its own insert.
+  if v_result->>'reason'='duplicate_provider_reference' then
+    return public.qs_opps106_quarantine_verified_qr_capture(
+      p_request_id,p_order_id,p_tenant_id,
+      p_amount_cents,btrim(p_pf_payment_id),
+      'CAPTURE_REQUIRES_RECONCILIATION'
+    );
+  end if;
+  if v_result->>'ok' is distinct from 'true' or v_result->>'ignored'='true'
+  then raise exception using errcode='P0001',message='Canonical receipt not committed';end if;
+
+  select * into v_paid from commerce.service_order_payments
+  where tenant_id=p_tenant_id and service_order_id=p_order_id
+    and provider='payfast' and status='completed'
+    and pf_payment_id=btrim(p_pf_payment_id) limit 1;
+  if v_paid.id is null or round(v_paid.amount*100)<>p_amount_cents
+  then raise exception using errcode='P0001',message='Canonical receipt missing';end if;
+
+  update qr_payments.payment_requests set status='settled',
+    checkout_url=null,gateway_payment_id=btrim(p_pf_payment_id),
+    gateway_environment='live',
+    gateway_environment_evidence='payfast_itn_validated_live',
+    updated_at=now()
+  where id=p_request_id;
+  -- The canonical payment projector may have deferred Finance while the
+  -- QR was still active. Retry after verified environment has been persisted.
+  -- Never roll back a provider-confirmed payment because Finance needs review.
+  begin
+    perform commerce.qs_project_manual_receipt(p_order_id);
+    update commerce.service_orders
+      set source_metadata=coalesce(source_metadata,'{}'::jsonb)
+        - 'paymentProjectionReview'
+      where id=p_order_id
+        and source_metadata ? 'paymentProjectionReview';
+  exception when others then
+    update commerce.service_orders
+      set source_metadata=coalesce(source_metadata,'{}'::jsonb) ||
+        jsonb_build_object('paymentProjectionReview',
+          jsonb_build_object('required',true,
+            'reason','VERIFIED_QR_FINANCE_CLASSIFICATION_REVIEW','at',now()))
+      where id=p_order_id;
+    return jsonb_build_object('ok',true,'status','settled',
+      'projectionReviewRequired',true);
+  end;
+
+  return jsonb_build_object('ok',true,'status','settled',
+    'projectionReviewRequired',false);
+end
+$function$;
+REVOKE ALL ON FUNCTION public.qs_opps106_settle_counter_qr_live_candidate(uuid,uuid,uuid,bigint,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.qs_opps106_settle_counter_qr_live_candidate(uuid,uuid,uuid,bigint,text,jsonb) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.qs_opps106_get_counter_qr_checkout_identity(p_request_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare v qr_payments.payment_requests%rowtype;
+begin
+ if coalesce(current_setting('request.jwt.claim.role',true),'')<>'service_role'
+    and session_user not in ('postgres','supabase_admin')
+ then raise exception using errcode='42501',message='Trusted backend required';end if;
+ if p_request_id is null then
+   return jsonb_build_object('ok',false,'reason','INVALID_IDENTITY');end if;
+ select * into v from qr_payments.payment_requests
+ where id=p_request_id and target_type='cafe_order';
+ if v.id is null or v.checkout_started_at is null
+    or v.checkout_intent_id is null
+    or v.checkout_environment not in ('sandbox','live')
+    or nullif(v.checkout_merchant_id,'') is null
+    or v.checkout_gateway_reference is distinct from 'JXQR-'||v.id::text
+    or v.checkout_contract_version is distinct from 'jointx_qr_v2'
+ then return jsonb_build_object('ok',false,'reason','PROVENANCE_REVIEW_REQUIRED');end if;
+ return jsonb_build_object(
+   'ok',true,'requestId',v.id,'orderId',v.target_id,
+   'tenantId',v.tenant_id,'amountCents',v.amount_cents,
+   'environment',v.checkout_environment,
+   'merchantId',v.checkout_merchant_id,
+   'gatewayReference',v.checkout_gateway_reference
+ );
+end $function$;
+REVOKE ALL ON FUNCTION public.qs_opps106_get_counter_qr_checkout_identity(uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.qs_opps106_get_counter_qr_checkout_identity(uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.qs_opps106_start_counter_qr_checkout_live_candidate(p_request_id uuid, p_checkout_environment text, p_merchant_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+  v_request qr_payments.payment_requests%rowtype;
+  v_order commerce.service_orders%rowtype;
+  v_intent commerce.service_order_payments%rowtype;
+  v_tenant record;
+  v_completed numeric;
+  v_pending_count integer;
+  v_item_count integer;
+  v_configured_count integer;
+  v_allow boolean;
+  v_now timestamptz := clock_timestamp();
+begin
+  if coalesce(auth.role(),'') <> 'service_role'
+    and session_user not in ('postgres','supabase_admin')
+  then raise exception using errcode='42501',message='Trusted backend required';end if;
+  -- Staging scanner only; configuration is supplied by private service-role edge.
+  if p_checkout_environment is distinct from 'live'
+     or p_merchant_id is null or p_merchant_id !~ '^[0-9]{6,20}$'
+  then return jsonb_build_object('ok',false,'reason','SERVER_PROVENANCE_REQUIRED');end if;
+  if not exists (select 1 from qr_payments.live_gateway_policy cfg
+    where cfg.target_type='cafe_order' and cfg.enabled is true
+      and cfg.merchant_id=p_merchant_id and cfg.approved_at is not null)
+  then return jsonb_build_object('ok',false,'reason','LIVE_GATEWAY_POLICY_DISABLED');end if;
+  if p_request_id is null then return jsonb_build_object('ok',false,'reason','INVALID');end if;
+
+  -- Consistent order -> request lock order, matching staff QR issuance.
+  select so.* into v_order from commerce.service_orders so
+  where so.id=(select r.target_id from qr_payments.payment_requests r
+    where r.id=p_request_id and r.target_type='cafe_order')
+  for update;
+  if not found then return jsonb_build_object('ok',false,'reason','INVALID');end if;
+
+  select * into v_request from qr_payments.payment_requests r
+    where r.id=p_request_id and r.target_type='cafe_order'
+    and r.target_id=v_order.id and r.tenant_id=v_order.tenant_id
+    for update;
+  if not found then return jsonb_build_object('ok',false,'reason','INVALID');end if;
+
+  if v_request.status <> 'active' or v_request.expires_at<=v_now then
+    return jsonb_build_object('ok',false,'reason','EXPIRED_OR_REVOKED');
+  end if;
+  if not exists(select 1 from qr_payments.issuance_controls
+    where target_type='cafe_order' and enabled=true
+      and allowed_order_id=v_order.id and active_until>clock_timestamp())
+  then return jsonb_build_object('ok',false,'reason','QR_ISSUANCE_DISABLED');end if;
+
+  select t.slug,t.status,coalesce((t.settings->'qsPayment'->>'payfastMinimumAmount')::numeric,50) as minimum
+  into v_tenant from public.tenants t where t.id=v_order.tenant_id;
+  if not found or v_tenant.slug <> 'quick-solution' or v_tenant.status <> 'active'
+    or v_order.channel <> 'counter' or v_order.opps_order_id is not null
+    or v_order.payment_status not in ('unpaid','pending')
+    or v_order.status in ('draft','cancelled','completed')
+    or v_order.total_amount is null or v_order.total_amount<=0
+    or round(v_order.total_amount*100)<>v_request.amount_cents
+    or v_order.total_amount < v_tenant.minimum
+    or coalesce((v_order.source_metadata->>'quoteRequired')::boolean,false)
+    or coalesce((v_order.source_metadata#>>'{paymentProjectionReview,required}')::boolean,false)
+    or (v_order.fulfilment_type='delivery'
+      and coalesce(v_order.source_metadata->>'deliveryFeeStatus','')<>'confirmed')
+  then return jsonb_build_object('ok',false,'reason','NOT_PAYABLE');end if;
+
+  select coalesce(sum(p.amount) filter(where p.status='completed'),0),
+         count(*) filter(where p.status='pending')::integer
+    into v_completed,v_pending_count
+    from commerce.service_order_payments p
+    where p.tenant_id=v_order.tenant_id and p.service_order_id=v_order.id;
+
+  select count(*)::integer,count(spc.product_id)::integer,
+    coalesce(bool_and(coalesce((spc.customer_definition->'paymentEligibility'->>'allowPayfast')::boolean,true)),false)
+    into v_item_count,v_configured_count,v_allow
+    from commerce.service_order_items soi
+    left join commerce.service_product_configs spc
+      on spc.tenant_id=soi.tenant_id and spc.product_id=soi.product_id
+    where soi.order_id=v_order.id and soi.tenant_id=v_order.tenant_id;
+
+  if v_completed<>0 or v_item_count<=0 or v_item_count<>v_configured_count or not v_allow
+  then return jsonb_build_object('ok',false,'reason','NOT_PAYABLE');end if;
+
+  if v_request.checkout_intent_id is not null and
+     (v_request.checkout_environment is distinct from p_checkout_environment
+      or v_request.checkout_merchant_id is distinct from p_merchant_id
+      or v_request.checkout_gateway_reference is distinct from 'JXQR-'||v_request.id::text)
+  then return jsonb_build_object('ok',false,'reason','PROVENANCE_REVIEW_REQUIRED');end if;
+  if v_request.checkout_intent_id is not null then
+    select * into v_intent from commerce.service_order_payments
+      where id=v_request.checkout_intent_id and service_order_id=v_order.id
+        and tenant_id=v_order.tenant_id and provider='payfast' and status='pending';
+    if not found or round(v_intent.amount*100)<>v_request.amount_cents or v_pending_count<>1
+    then return jsonb_build_object('ok',false,'reason','PAYMENT_REVIEW_REQUIRED');end if;
+  else
+    if v_pending_count<>0 then
+      return jsonb_build_object('ok',false,'reason','PAYMENT_IN_PROGRESS');end if;
+    insert into commerce.service_order_payments
+      (tenant_id,service_order_id,provider,status,amount)
+    values (v_order.tenant_id,v_order.id,'payfast','pending',v_order.total_amount)
+    returning * into v_intent;
+    update qr_payments.payment_requests
+      set checkout_intent_id=v_intent.id,checkout_started_at=v_now,
+          checkout_environment=p_checkout_environment,checkout_merchant_id=p_merchant_id,
+          checkout_gateway_reference='JXQR-'||v_request.id::text,
+          checkout_contract_version='jointx_qr_v2',updated_at=v_now
+      where id=v_request.id;
+  end if;
+
+  return jsonb_build_object('ok',true,'requestId',v_request.id,
+    'orderId',v_order.id,'tenantId',v_order.tenant_id,
+    'orderNumber',v_order.order_number,'amountCents',v_request.amount_cents,
+    'paymentIntentId',v_intent.id,'currency','ZAR',
+    'customerName',v_order.customer_name,'customerEmail',v_order.customer_email);
+end
+$function$;
+REVOKE ALL ON FUNCTION public.qs_opps106_start_counter_qr_checkout_live_candidate(uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.qs_opps106_start_counter_qr_checkout_live_candidate(uuid,text,text) TO service_role;
+
+CREATE OR REPLACE FUNCTION commerce.qs_opps106_classify_verified_qr_handoff(p_service_order_id uuid, p_opps_order_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+ v public.orders%rowtype;
+ v_environment text;
+ v_reference text;
+ v_count integer;
+begin
+ select * into v from public.orders
+ where id=p_opps_order_id and source='quick_solution' for update;
+ if v.id is null then return;end if;
+ select count(*)::integer,min(r.gateway_environment) env,min(r.gateway_payment_id) ref
+ into v_count,v_environment,v_reference
+ from commerce.service_orders so
+ join qr_payments.payment_requests r on r.target_id=so.id
+  and r.tenant_id=so.tenant_id and r.target_type='cafe_order' and r.status='settled'
+ join commerce.service_order_payments p on p.tenant_id=so.tenant_id
+  and p.service_order_id=so.id and p.status='completed' and p.provider='payfast'
+  and p.pf_payment_id=r.gateway_payment_id
+  and exists(select 1 from commerce.service_order_payments intent
+    where intent.id=r.checkout_intent_id
+      and intent.tenant_id=r.tenant_id
+      and intent.service_order_id=r.target_id
+      and intent.provider='payfast'
+      and intent.status='cancelled'
+      and intent.pf_payment_id is null)
+  and round(p.amount*100)::bigint=r.amount_cents
+  and p.raw_itn->>'payment_status'='COMPLETE'
+  and p.raw_itn->>'custom_str4'='cafe_order'
+  and p.raw_itn->>'m_payment_id'='JXQR-'||r.id::text
+  and r.checkout_gateway_reference=p.raw_itn->>'m_payment_id'
+ where so.id=p_service_order_id and so.opps_order_id=v.id
+  and so.tenant_id=v.tenant_id
+  and ((r.gateway_environment='sandbox' and
+        r.gateway_environment_evidence='sandbox_only_verified_itn'
+        and r.checkout_environment='sandbox' and r.checkout_merchant_id=p.raw_itn->>'merchant_id'
+        and r.checkout_contract_version='jointx_qr_v2')
+    or (r.gateway_environment='live' and
+        r.gateway_environment_evidence='payfast_itn_validated_live'
+        and r.checkout_environment='live'
+        and r.checkout_merchant_id=p.raw_itn->>'merchant_id'
+        and r.checkout_gateway_reference=p.raw_itn->>'m_payment_id'
+        and r.checkout_contract_version='jointx_qr_v2'));
+ if v_count=0 then return;end if;
+ if v_count<>1 then raise exception 'AMBIGUOUS_VERIFIED_QR_ORDER';end if;
+ if v.payment_method='payfast' and v.payment_environment=v_environment
+  and v.payment_reference=v_reference
+  and (v_environment<>'sandbox' or (v.is_test and v.excluded_from_reports))
+ then return;end if;
+ update public.orders set payment_method='payfast',
+  payment_environment=v_environment,payment_reference=v_reference,
+  is_test=case when v_environment='sandbox' then true else is_test end,
+  excluded_from_reports=case when v_environment='sandbox' then true else excluded_from_reports end,
+  updated_at=now()
+ where id=v.id and tenant_id=v.tenant_id;
+end $function$;
+REVOKE ALL ON FUNCTION commerce.qs_opps106_classify_verified_qr_handoff(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+
+RESET ROLE;
+
+
+
+SET LOCAL ROLE postgres;
+
+DO $environment$
+DECLARE
+    v_expression text;
+    v_columns text[];
+BEGIN
+    SELECT pg_get_expr(c.conbin,c.conrelid)
+    INTO v_expression
+    FROM pg_constraint c
+    WHERE c.conrelid=
+        'qr_payments.payment_requests'::regclass
+      AND c.conname='qr_payment_environment_evidence_pair'
+      AND c.contype='c'
+      AND c.convalidated;
+
+    IF v_expression IS NULL
+       OR position('sandbox_only_verified_itn'
+                   in v_expression)=0
+       OR position('payfast_itn_validated_live'
+                   in v_expression)>0
+    THEN
+        RAISE EXCEPTION 'UNEXPECTED_ENVIRONMENT_CONSTRAINT';
+    END IF;
+
+    SELECT array_agg(a.attname::text ORDER BY a.attname)
+    INTO v_columns
+    FROM pg_constraint c
+    JOIN pg_attribute a
+      ON a.attrelid=c.conrelid
+     AND a.attnum=ANY(c.conkey)
+    WHERE c.conrelid=
+        'qr_payments.payment_requests'::regclass
+      AND c.conname='qr_payment_environment_evidence_pair';
+
+    IF v_columns IS DISTINCT FROM ARRAY[
+        'gateway_environment',
+        'gateway_environment_evidence'
+    ]::text[] THEN
+        RAISE EXCEPTION 'UNEXPECTED_CONSTRAINT_COLUMNS';
+    END IF;
+
+    RAISE NOTICE 'ORIGINAL_CONSTRAINT: %',v_expression;
+
+    ALTER TABLE qr_payments.payment_requests
+    DROP CONSTRAINT qr_payment_environment_evidence_pair;
+
+    EXECUTE format(
+        $constraint$
+        ALTER TABLE qr_payments.payment_requests
+        ADD CONSTRAINT qr_payment_environment_evidence_pair
+        CHECK (
+            (
+                (%s) IS NOT FALSE
+                AND (
+                    (
+                        gateway_environment IS NULL
+                        AND gateway_environment_evidence IS NULL
+                    )
+                    OR (
+                        gateway_environment
+                            IS NOT DISTINCT FROM 'sandbox'
+                        AND gateway_environment_evidence
+                            IS NOT DISTINCT FROM
+                                'sandbox_only_verified_itn'
+                    )
+                )
+            )
+            OR (
+                gateway_environment
+                    IS NOT DISTINCT FROM 'live'
+                AND gateway_environment_evidence
+                    IS NOT DISTINCT FROM
+                        'payfast_itn_validated_live'
+            )
+        )
+        $constraint$,
+        v_expression
+    );
+
+    RAISE NOTICE
+        'PASS K0: Gateway evidence constraint upgraded and validated';
+END
+$environment$;
+
+
+CREATE OR REPLACE FUNCTION commerce.qs_opps106_project_existing_receipt(p_order_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY INVOKER
+ SET search_path TO ''
+AS $function$
+declare
+ o commerce.service_orders;
+ tx public.transactions;
+ paid numeric;
+ method text;
+ paid_at timestamptz;
+ v_provider_ref text;
+ v_sandbox_qr boolean := false;
+begin
+ select * into o from commerce.service_orders where id=p_order_id for update;
+ if o.id is null then raise exception 'Cafe order unavailable'; end if;
+ if o.opps_order_id is not null and not exists (
+   select 1 from public.orders where id=o.opps_order_id and tenant_id=o.tenant_id and source='quick_solution'
+ ) then raise exception 'Invalid OPPS order link'; end if;
+ select coalesce(sum(amount),0),max(completed_at),
+   case when count(distinct provider)=1 then min(provider) else 'other' end
+ into paid,paid_at,method from commerce.service_order_payments
+ where service_order_id=o.id and tenant_id=o.tenant_id and status='completed';
+ if paid<=0 then return; end if;
+ -- Staging project only. This identifies the verified sandbox canary QR
+ -- payment. Production must use gateway-owned environment provenance.
+ select exists (
+   select 1 from commerce.service_order_payments p
+   where p.service_order_id=o.id and p.tenant_id=o.tenant_id
+     and p.status='completed' and p.provider='payfast'
+     and p.raw_itn->>'custom_str4'='cafe_order'
+     and p.raw_itn->>'m_payment_id' like 'JXQR-%'
+     and p.pf_payment_id is not null
+ ) into v_sandbox_qr;
+ if method='payfast' then
+   select min(pf_payment_id) into v_provider_ref
+   from commerce.service_order_payments
+   where service_order_id=o.id and tenant_id=o.tenant_id
+     and status='completed' and provider='payfast';
+ end if;
+ select * into tx from public.transactions where qs_service_order_id=o.id for update;
+ if tx.id is null and o.opps_order_id is not null then
+   select * into tx from public.transactions where order_id=o.opps_order_id for update;
+   if tx.id is not null then
+     raise exception 'Existing OPPS payment needs reconciliation before linking';
+   end if;
+ end if;
+ if tx.id is null then
+   insert into public.transactions(
+     tenant_id,type,order_id,order_number,client_name,amount,
+     payment_method,payment_status,payment_date,source,qs_service_order_id,
+     notes,reference,is_test,excluded_from_reports
+   ) values(
+     o.tenant_id,'income',o.opps_order_id,o.order_number,o.customer_name,paid,
+     case when method in ('cash','card','eft','payfast') then method else 'other' end,
+     'completed',(coalesce(paid_at,now()) at time zone 'Africa/Johannesburg')::date,
+     'quick_solution',o.id,'Cafe receipt projection; manage original receipts in Cafe.',
+     v_provider_ref,v_sandbox_qr,v_sandbox_qr
+   );
+ else
+   if tx.tenant_id<>o.tenant_id or tx.type<>'income' or tx.source<>'quick_solution' then
+     raise exception 'Finance receipt link needs review';
+   end if;
+   if tx.amount=paid and tx.payment_status='completed' and tx.order_id is not distinct from o.opps_order_id then
+     -- Classification-only refresh: no change to ledger amounts/order link;
+     -- avoids triggering a new order payment projection.
+     update public.transactions
+     set payment_method=case when method in ('cash','card','eft','payfast') then method else 'other' end,
+         reference=case when method='payfast' then v_provider_ref else reference end,
+         is_test=case when v_sandbox_qr then true else is_test end,
+         excluded_from_reports=case when v_sandbox_qr then true else excluded_from_reports end
+     where id=tx.id;
+   else
+     update public.transactions
+     set order_id=o.opps_order_id,amount=paid,payment_status='completed',
+         payment_method=case when method in ('cash','card','eft','payfast') then method else 'other' end,
+         reference=case when method='payfast' then v_provider_ref else reference end,
+         is_test=case when v_sandbox_qr then true else is_test end,
+         excluded_from_reports=case when v_sandbox_qr then true else excluded_from_reports end
+     where id=tx.id;
+   end if;
+ end if;
+ if o.opps_order_id is not null then
+   -- Only project a real balance/status change; do not perform a
+   -- same-value UPDATE blocked by the workspace authorization trigger.
+   update public.orders set deposit_paid=paid,
+     payment_status=case when paid>=total_amount then 'paid' else 'pending' end,
+     updated_at=now()
+   where id=o.opps_order_id and tenant_id=o.tenant_id
+     and (deposit_paid is distinct from paid or
+          payment_status is distinct from case when paid>=total_amount then 'paid' else 'pending' end);
+ end if;
+ perform commerce.qs_project_invoice_receipts(o.id);
+end $function$;
+CREATE OR REPLACE FUNCTION commerce.qs_opps106_project_live_receipt(p_order_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY INVOKER
+ SET search_path TO ''
+AS $function$
+declare o commerce.service_orders; tx public.transactions; paid numeric; method text; paid_at timestamptz;
+  v_qr_candidates integer:=0;
+  v_qr_matched integer:=0;
+  v_completed_receipts integer:=0;
+  v_qr_environment text;
+  v_verified_payment_id text;
+
+begin
+  select * into o from commerce.service_orders where id=p_order_id for update;
+  if o.id is null then raise exception 'Cafe order unavailable'; end if;
+  if o.opps_order_id is not null and not exists(select 1 from public.orders
+    where id=o.opps_order_id and tenant_id=o.tenant_id and source='quick_solution') then
+    raise exception 'Invalid OPPS order link';
+  end if;
+  select coalesce(sum(amount),0),max(completed_at),case when count(distinct provider)=1 then min(provider) else 'other' end
+    into paid,paid_at,method from commerce.service_order_payments
+    where service_order_id=o.id and tenant_id=o.tenant_id and status='completed';
+  if paid<=0 then return; end if;
+
+  -- A prefix alone is not payment-environment evidence.
+  -- Canonical PayFast creates a completed receipt separately from the
+  -- cancelled pending checkout intent. The completed receipt must match a SETTLED private
+  -- request, the identical service order/tenant, gateway transaction and cents.
+  select count(*)::integer into v_qr_candidates
+  from commerce.service_order_payments p
+  where p.service_order_id=o.id and p.tenant_id=o.tenant_id
+    and p.status='completed' and p.provider='payfast'
+    and ((p.raw_itn->>'m_payment_id' like 'JXQR-%')
+      or exists(select 1 from qr_payments.payment_requests q
+          where q.tenant_id=p.tenant_id and q.target_type='cafe_order'
+            and q.target_id=p.service_order_id and q.gateway_payment_id=p.pf_payment_id));
+
+  if v_qr_candidates>0 then
+    select count(*)::integer into v_completed_receipts
+      from commerce.service_order_payments p
+      where p.service_order_id=o.id and p.tenant_id=o.tenant_id
+        and p.status='completed';
+
+    select count(*)::integer, min(q.gateway_environment),min(p.pf_payment_id)
+    into v_qr_matched,v_qr_environment,v_verified_payment_id
+    from commerce.service_order_payments p
+    join qr_payments.payment_requests q
+      on q.tenant_id=p.tenant_id and q.target_type='cafe_order'
+      and q.target_id=p.service_order_id and q.status='settled'
+      and q.gateway_payment_id=p.pf_payment_id
+      and exists(select 1 from commerce.service_order_payments intent
+        where intent.id=q.checkout_intent_id
+          and intent.tenant_id=q.tenant_id
+          and intent.service_order_id=q.target_id
+          and intent.provider='payfast'
+          and intent.status='cancelled'
+          and intent.pf_payment_id is null)
+      and q.amount_cents=round(p.amount*100)::bigint
+      and q.checkout_started_at is not null
+      and q.checkout_gateway_reference='JXQR-'||q.id::text
+    where p.service_order_id=o.id and p.tenant_id=o.tenant_id
+      and p.provider='payfast' and p.status='completed'
+      and p.pf_payment_id is not null
+      and p.raw_itn->>'payment_status'='COMPLETE'
+      and p.raw_itn->>'m_payment_id'=q.checkout_gateway_reference
+      and p.raw_itn->>'custom_str4'='cafe_order'
+      and ((q.gateway_environment='sandbox'
+            and q.gateway_environment_evidence='sandbox_only_verified_itn'
+            and q.checkout_environment='sandbox'
+            and q.checkout_merchant_id=p.raw_itn->>'merchant_id'
+            and q.checkout_contract_version='jointx_qr_v2')
+        or (q.gateway_environment='live'
+            and q.gateway_environment_evidence='payfast_itn_validated_live'
+            and q.checkout_environment='live'
+            and q.checkout_merchant_id=p.raw_itn->>'merchant_id'
+            and q.checkout_contract_version='jointx_qr_v2'));
+    if v_qr_matched<>1 or v_qr_candidates<>1 or v_completed_receipts<>1 then
+      raise exception 'QR_GATEWAY_ENVIRONMENT_REVIEW_REQUIRED';
+    end if;
+  end if;
+
+  select * into tx from public.transactions where qs_service_order_id=o.id for update;
+  if tx.id is null and o.opps_order_id is not null then
+    select * into tx from public.transactions where order_id=o.opps_order_id for update;
+    if tx.id is not null then
+      -- Existing rows lack receipt identity. Never assume equal amounts mean same receipt.
+      raise exception 'Existing OPPS payment needs reconciliation before linking';
+    end if;
+  end if;
+  if tx.id is null then
+    insert into public.transactions(tenant_id,type,order_id,order_number,client_name,amount,
+      payment_method,payment_status,payment_date,source,qs_service_order_id,notes)
+    values(o.tenant_id,'income',o.opps_order_id,o.order_number,o.customer_name,paid,
+      case when method in ('cash','card','eft') then method else 'other' end,'completed',
+      (coalesce(paid_at,now()) at time zone 'Africa/Johannesburg')::date,
+      'quick_solution',o.id,'Cafe receipt projection; manage original receipts in Cafe.');
+  else
+    if tx.tenant_id<>o.tenant_id or tx.type<>'income' or tx.source<>'quick_solution' then
+      raise exception 'Finance receipt link needs review';
+    end if;
+    update public.transactions set order_id=o.opps_order_id,amount=paid,payment_status='completed',
+      payment_method=case when method in ('cash','card','eft') then method else 'other' end
+      where id=tx.id;
+  end if;
+
+  -- OPPS106: Reporting exclusions apply to every
+  -- canonical Cafe receipt, regardless of payment method.
+  -- Existing exclusions must never be cleared.
+  update public.transactions
+  set is_test=(
+        coalesce(is_test,false)
+        or exists (
+          select 1 from public.orders linked
+          where linked.id=o.opps_order_id
+            and linked.tenant_id=o.tenant_id
+            and linked.source='quick_solution'
+            and linked.is_test=true
+        )
+      ),
+      excluded_from_reports=(
+        coalesce(excluded_from_reports,false)
+        or coalesce(is_test,false)
+        or exists (
+          select 1 from public.orders linked
+          where linked.id=o.opps_order_id
+            and linked.tenant_id=o.tenant_id
+            and linked.source='quick_solution'
+            and (
+              linked.excluded_from_reports=true
+              or linked.is_test=true
+            )
+        )
+      )
+  where qs_service_order_id=o.id
+    and tenant_id=o.tenant_id
+    and type='income'
+    and source='quick_solution';
+
+  if not found then
+    raise exception 'CAFE_FINANCE_ROW_MISSING';
+  end if;
+
+  if v_qr_matched=1 then
+    -- Reuse canonical Finance receipt identity. Never create another row
+    -- and never reset independently recorded QA exclusions for live captures.
+    update public.transactions
+    set payment_method='payfast',reference=v_verified_payment_id,
+        is_test=(
+          v_qr_environment='sandbox'
+          or coalesce(is_test,false)
+          or exists (
+            select 1 from public.orders linked
+            where linked.id=o.opps_order_id
+              and linked.tenant_id=o.tenant_id
+              and linked.source='quick_solution'
+              and linked.is_test=true
+          )
+        ),
+        excluded_from_reports=(
+          v_qr_environment='sandbox'
+          or coalesce(excluded_from_reports,false)
+          or exists (
+            select 1 from public.orders linked
+            where linked.id=o.opps_order_id
+              and linked.tenant_id=o.tenant_id
+              and linked.source='quick_solution'
+              and (
+                linked.excluded_from_reports=true
+                or linked.is_test=true
+              )
+          )
+        )
+    where qs_service_order_id=o.id and tenant_id=o.tenant_id
+      and type='income' and source='quick_solution';
+    if not found then raise exception 'VERIFIED_QR_FINANCE_ROW_MISSING'; end if;
+  end if;
+  if o.opps_order_id is not null then
+    update public.orders set deposit_paid=paid,payment_status=case when paid>=total_amount then 'paid' else 'pending' end,
+      updated_at=now() where id=o.opps_order_id and tenant_id=o.tenant_id;
+  end if;
+  if v_qr_matched=1 and o.opps_order_id is not null then
+    perform commerce.qs_opps106_classify_verified_qr_handoff(o.id,o.opps_order_id);
+  end if;
+  perform commerce.qs_project_invoice_receipts(o.id);
+end $function$;
+
+REVOKE ALL ON FUNCTION
+commerce.qs_opps106_project_existing_receipt(uuid)
+FROM PUBLIC,anon,authenticated,service_role;
+
+REVOKE ALL ON FUNCTION
+commerce.qs_opps106_project_live_receipt(uuid)
+FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION
+commerce.qs_project_manual_receipt(p_order_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_order commerce.service_orders%rowtype;
+    v_live_candidate boolean;
+BEGIN
+    SELECT * INTO v_order
+    FROM commerce.service_orders
+    WHERE id=p_order_id
+    FOR UPDATE;
+
+    IF v_order.id IS NULL THEN
+        RAISE EXCEPTION 'Cafe order unavailable';
+    END IF;
+
+    -- Select the live path from private checkout identity,
+    -- not a caller-supplied environment flag.
+
+    SELECT EXISTS (
+        SELECT 1
+        FROM qr_payments.payment_requests q
+        JOIN commerce.service_order_payments p
+          ON p.service_order_id=q.target_id
+         AND p.tenant_id=q.tenant_id
+         AND p.provider='payfast'
+         AND p.status='completed'
+        WHERE q.target_id=v_order.id
+          AND q.tenant_id=v_order.tenant_id
+          AND q.target_type='cafe_order'
+          AND (
+              q.checkout_environment='live'
+              OR q.gateway_environment='live'
+          )
+          AND (
+              p.raw_itn->>'m_payment_id' =
+                  'JXQR-'||q.id::text
+              OR (
+                  q.gateway_payment_id IS NOT NULL
+                  AND q.gateway_payment_id=p.pf_payment_id
+              )
+          )
+    ) INTO v_live_candidate;
+
+    IF v_live_candidate THEN
+        PERFORM commerce.qs_opps106_project_live_receipt(
+            p_order_id
+        );
+    ELSE
+        PERFORM commerce.qs_opps106_project_existing_receipt(
+            p_order_id
+        );
+    END IF;
+END
+$function$;
+
+RESET ROLE;
+
+DO $authority$
+DECLARE
+    r record;
+BEGIN
+    FOR r IN
+        SELECT rolname FROM pg_roles
+        WHERE rolname IN (
+            'anon','authenticated','service_role'
+        )
+    LOOP
+        IF has_function_privilege(
+            r.rolname,
+            'commerce.qs_opps106_project_existing_receipt(uuid)',
+            'EXECUTE'
+        ) OR has_function_privilege(
+            r.rolname,
+            'commerce.qs_opps106_project_live_receipt(uuid)',
+            'EXECUTE'
+        ) THEN
+            RAISE EXCEPTION
+                'PRIVATE_PROJECTOR_EXPOSED: %',r.rolname;
+        END IF;
+    END LOOP;
+
+    IF md5(pg_get_functiondef(
+        'public.apply_invoice_payfast_payment(uuid,numeric,text,jsonb)'::regprocedure
+    ))<>'b2315a4880b9ea1220b69116e0761f5d'
+    OR md5(pg_get_functiondef(
+        'public.enforce_workspace_order_update_scope()'::regprocedure
+    ))<>'3fb458ca33a6d6140c13609b20ee1645'
+    OR md5(pg_get_functiondef(
+        'public.qs_opps106_settle_counter_qr(uuid,uuid,uuid,bigint,text,jsonb)'::regprocedure
+    ))<>'c0c0a5c924fc0899dc0c840251046a1a'
+    THEN
+        RAISE EXCEPTION 'EXISTING_STAGING_FUNCTION_CHANGED';
+    END IF;
+
+    RAISE NOTICE 'PASS K1: Private projectors protected';
+    RAISE NOTICE 'PASS K2: Existing staging safeguards preserved';
+END
+$authority$;
+
+
+
+SET LOCAL ROLE postgres;
+
+DO $merge$
+DECLARE
+    d text;
+    a text;
+    b text;
+BEGIN
+    IF md5(pg_get_functiondef(
+        'public.enforce_workspace_order_update_scope()'::regprocedure
+    ))<>'3fb458ca33a6d6140c13609b20ee1645'
+    THEN
+        RAISE EXCEPTION 'WORKSPACE_BASELINE_MISMATCH';
+    END IF;
+
+    d:=pg_get_functiondef(
+        'public.enforce_workspace_order_update_scope()'::regprocedure
+    );
+
+    a:=$anchor$  if public.has_tenant_permission(old.tenant_id,'orders.write') then$anchor$;
+
+    b:=$patch$
+
+  -- OPPS106: receipt-backed Cafe financial projection.
+  -- Preserve the existing staging authorization branches.
+
+  if old.source='quick_solution'
+     and public.has_tenant_permission(
+         old.tenant_id,'payments.manage'
+     )
+     and (to_jsonb(new)-array[
+         'deposit_paid','payment_status','updated_at'
+     ])=(to_jsonb(old)-array[
+         'deposit_paid','payment_status','updated_at'
+     ])
+     and old.total_amount>0
+     and new.payment_status='paid'
+     and (
+         new.deposit_paid=old.total_amount
+         or (
+             old.payment_status='pending'
+             and new.deposit_paid is not distinct from
+                 old.deposit_paid
+         )
+     )
+     and new.deposit_paid>=coalesce(old.deposit_paid,0)
+     and (
+         select count(*)
+         from commerce.service_orders so
+         where so.opps_order_id=old.id
+     )=1
+     and exists (
+         select 1
+         from commerce.service_orders so
+         where so.opps_order_id=old.id
+           and so.tenant_id=old.tenant_id
+           and so.payment_status='paid'
+           and so.total_amount=old.total_amount
+
+           and (
+               select coalesce(sum(p.amount),0)
+               from commerce.service_order_payments p
+               where p.service_order_id=so.id
+                 and p.tenant_id=so.tenant_id
+                 and p.status='completed'
+           )=old.total_amount
+
+           and not exists (
+               select 1
+               from commerce.service_order_payments p
+               where p.service_order_id=so.id
+                 and p.tenant_id is distinct from so.tenant_id
+           )
+
+           and (
+               select count(*)
+               from public.transactions t
+               where t.qs_service_order_id=so.id
+           )=1
+
+           and exists (
+               select 1
+               from public.transactions t
+               where t.qs_service_order_id=so.id
+                 and t.order_id=old.id
+                 and t.tenant_id=old.tenant_id
+                 and t.type='income'
+                 and t.source='quick_solution'
+                 and t.payment_status='completed'
+                 and t.amount=old.total_amount
+           )
+     )
+  then
+    return new;
+  end if;
+
+  -- orders.write alone must not authorize Cafe financial
+  -- changes without the shared receipt service.
+
+  if (
+      old.source='quick_solution'
+      or new.source='quick_solution'
+      or exists (
+          select 1 from commerce.service_orders so
+          where so.opps_order_id=old.id
+      )
+  )
+  and (
+      new.deposit_paid is distinct from old.deposit_paid
+      or new.payment_status is distinct from old.payment_status
+      or new.total_amount is distinct from old.total_amount
+      or new.tenant_id is distinct from old.tenant_id
+      or new.source is distinct from old.source
+  )
+  then
+      raise exception using
+          errcode='42501',
+          message='Manage Cafe financial changes through the shared payment service.';
+  end if;
+
+$patch$;
+
+    IF length(d)-length(replace(d,a,''))<>length(a) THEN
+        RAISE EXCEPTION 'WORKSPACE_PATCH_BOUNDARY_MISMATCH';
+    END IF;
+
+    EXECUTE replace(d,a,b||a);
+
+    RAISE NOTICE
+        'PASS R2-A: Receipt-backed Cafe authorization merged';
+
+    -- Preserve the existing receipt projector while ensuring
+    -- independently recorded QA exclusions are inherited.
+
+    d:=pg_get_functiondef(
+        'commerce.qs_opps106_project_existing_receipt(uuid)'::regprocedure
+    );
+
+    a:='v_sandbox_qr boolean := false;';
+
+    b:=a||E'\n v_order_test boolean := false;\n v_order_excluded boolean := false;';
+
+    IF length(d)-length(replace(d,a,''))<>length(a) THEN
+        RAISE EXCEPTION 'REPORTING_DECLARATION_BOUNDARY';
+    END IF;
+
+    d:=replace(d,a,b);
+
+    a:=$anchor$ if method='payfast' then$anchor$;
+
+    b:=$patch$
+ if o.opps_order_id is not null then
+   select coalesce(is_test,false),
+          coalesce(excluded_from_reports,false)
+   into v_order_test,v_order_excluded
+   from public.orders
+   where id=o.opps_order_id
+     and tenant_id=o.tenant_id;
+ end if;
+
+$patch$;
+
+    IF length(d)-length(replace(d,a,''))<>length(a) THEN
+        RAISE EXCEPTION 'REPORTING_LOOKUP_BOUNDARY';
+    END IF;
+
+    d:=replace(d,a,b||a);
+
+    a:='v_provider_ref,v_sandbox_qr,v_sandbox_qr';
+
+    b:='v_provider_ref,
+       (v_sandbox_qr or v_order_test),
+       (v_sandbox_qr or v_order_test or v_order_excluded)';
+
+    IF length(d)-length(replace(d,a,''))<>length(a) THEN
+        RAISE EXCEPTION 'REPORTING_INSERT_BOUNDARY';
+    END IF;
+
+    d:=replace(d,a,b);
+
+    a:='is_test=case when v_sandbox_qr then true else is_test end';
+
+    b:='is_test=(coalesce(is_test,false)
+          or v_sandbox_qr or v_order_test)';
+
+    IF length(d)-length(replace(d,a,''))<>2*length(a) THEN
+        RAISE EXCEPTION 'REPORTING_TEST_UPDATE_BOUNDARY';
+    END IF;
+
+    d:=replace(d,a,b);
+
+    a:='excluded_from_reports=case when v_sandbox_qr then true else excluded_from_reports end';
+
+    b:='excluded_from_reports=(
+          coalesce(excluded_from_reports,false)
+          or coalesce(is_test,false)
+          or v_sandbox_qr or v_order_test
+          or v_order_excluded)';
+
+    IF length(d)-length(replace(d,a,''))<>2*length(a) THEN
+        RAISE EXCEPTION 'REPORTING_EXCLUSION_UPDATE_BOUNDARY';
+    END IF;
+
+    d:=replace(d,a,b);
+
+    EXECUTE d;
+
+    RAISE NOTICE
+        'PASS R2-B: Manual payment reporting exclusions preserved';
+
+    -- Retain the existing verified sandbox classifier and audit event.
+
+    d:=pg_get_functiondef(
+        'commerce.qs_project_manual_receipt(uuid)'::regprocedure
+    );
+
+    a:=$anchor$        PERFORM commerce.qs_opps106_project_existing_receipt(
+            p_order_id
+        );$anchor$;
+
+    b:=a||$patch$
+
+        IF v_order.opps_order_id IS NOT NULL
+           AND commerce.qs_opps106_verified_sandbox_qr_link(
+               p_order_id,v_order.opps_order_id
+           )
+        THEN
+            PERFORM commerce.qs_opps106_classify_sandbox_handoff(
+                p_order_id,v_order.opps_order_id
+            );
+        END IF;
+$patch$;
+
+    IF length(d)-length(replace(d,a,''))<>length(a) THEN
+        RAISE EXCEPTION 'SANDBOX_CLASSIFICATION_BOUNDARY';
+    END IF;
+
+    EXECUTE replace(d,a,b);
+
+    RAISE NOTICE
+        'PASS R2-C: Verified sandbox order classification connected';
+END
+$merge$;
+
+DO $sandbox_merge$
+DECLARE
+    d text;
+    a text;
+    b text;
+BEGIN
+    IF md5(pg_get_functiondef(
+        'public.qs_opps106_settle_counter_qr(uuid,uuid,uuid,bigint,text,jsonb)'::regprocedure
+    ))<>'c0c0a5c924fc0899dc0c840251046a1a'
+    THEN
+        RAISE EXCEPTION 'SANDBOX_SETTLEMENT_BASELINE_MISMATCH';
+    END IF;
+
+    d:=pg_get_functiondef(
+        'public.qs_opps106_settle_counter_qr(uuid,uuid,uuid,bigint,text,jsonb)'::regprocedure
+    );
+
+    a:='public.qs_opps106_settle_counter_qr(';
+    b:='commerce.qs_opps106_settle_existing_sandbox(';
+
+    IF length(d)-length(replace(d,a,''))<>length(a)
+       OR length(d)-length(
+           replace(d,'SECURITY DEFINER','')
+       )<>length('SECURITY DEFINER')
+    THEN
+        RAISE EXCEPTION 'SANDBOX_FUNCTION_BOUNDARY_MISMATCH';
+    END IF;
+
+    d:=replace(d,a,b);
+    d:=replace(d,'SECURITY DEFINER','SECURITY INVOKER');
+
+    EXECUTE d;
+END
+$sandbox_merge$;
+
+REVOKE ALL ON FUNCTION
+commerce.qs_opps106_settle_existing_sandbox(
+    uuid,uuid,uuid,bigint,text,jsonb
+)
+FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION
+public.qs_opps106_settle_counter_qr(
+    p_request_id uuid,
+    p_order_id uuid,
+    p_tenant_id uuid,
+    p_amount_cents bigint,
+    p_pf_payment_id text,
+    p_raw_itn jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE
+    r jsonb;
+    v_linked uuid;
+    v_error text;
+BEGIN
+    IF coalesce(auth.role(),'')<>'service_role'
+       AND session_user NOT IN (
+           'postgres','supabase_admin'
+       )
+    THEN
+        RAISE EXCEPTION USING
+            errcode='42501',
+            message='Trusted backend required';
+    END IF;
+
+    r:=commerce.qs_opps106_settle_existing_sandbox(
+        p_request_id,
+        p_order_id,
+        p_tenant_id,
+        p_amount_cents,
+        p_pf_payment_id,
+        p_raw_itn
+    );
+
+    IF r->>'ok' IS DISTINCT FROM 'true'
+       OR coalesce(r->>'status','')
+           NOT IN ('settled','replayed')
+    THEN
+        RETURN r;
+    END IF;
+
+    SELECT opps_order_id
+    INTO v_linked
+    FROM commerce.service_orders
+    WHERE id=p_order_id
+      AND tenant_id=p_tenant_id;
+
+    IF v_linked IS NULL THEN
+        RETURN r;
+    END IF;
+
+    BEGIN
+        -- Require stored settlement evidence.
+        -- Never derive the environment from a prefix alone.
+
+        IF NOT EXISTS (
+            SELECT 1
+            FROM qr_payments.payment_requests q
+            JOIN commerce.service_order_payments p
+              ON p.service_order_id=q.target_id
+             AND p.tenant_id=q.tenant_id
+             AND p.provider='payfast'
+             AND p.status='completed'
+             AND p.pf_payment_id=q.gateway_payment_id
+            WHERE q.id=p_request_id
+              AND q.target_id=p_order_id
+              AND q.tenant_id=p_tenant_id
+              AND q.target_type='cafe_order'
+              AND q.status='settled'
+              AND q.checkout_environment='sandbox'
+              AND q.gateway_environment='sandbox'
+              AND q.gateway_environment_evidence=
+                  'sandbox_only_verified_itn'
+              AND q.checkout_contract_version='jointx_qr_v2'
+              AND q.checkout_gateway_reference=
+                  'JXQR-'||q.id::text
+              AND q.checkout_merchant_id=
+                  p.raw_itn->>'merchant_id'
+              AND q.gateway_payment_id=btrim(p_pf_payment_id)
+              AND q.amount_cents=p_amount_cents
+              AND round(p.amount*100)::bigint=q.amount_cents
+              AND p.raw_itn->>'payment_status'='COMPLETE'
+              AND p.raw_itn->>'m_payment_id'=
+                  q.checkout_gateway_reference
+        )
+        OR NOT commerce.qs_opps106_verified_sandbox_qr_link(
+            p_order_id,v_linked
+        )
+        OR (
+            SELECT count(*)
+            FROM qr_payments.payment_requests
+            WHERE target_id=p_order_id
+              AND tenant_id=p_tenant_id
+              AND target_type='cafe_order'
+              AND status='settled'
+        )<>1
+        THEN
+            RAISE EXCEPTION 'SANDBOX_CLASSIFICATION_EVIDENCE_REQUIRED';
+        END IF;
+
+        PERFORM commerce.qs_opps106_classify_sandbox_handoff(
+            p_order_id,v_linked
+        );
+
+        IF NOT EXISTS (
+            SELECT 1 FROM public.orders
+            WHERE id=v_linked
+              AND tenant_id=p_tenant_id
+              AND payment_environment='sandbox'
+              AND payment_method='payfast'
+              AND payment_reference=btrim(p_pf_payment_id)
+              AND is_test=true
+              AND excluded_from_reports=true
+        )
+        THEN
+            RAISE EXCEPTION 'SANDBOX_ORDER_CLASSIFICATION_INCOMPLETE';
+        END IF;
+
+    EXCEPTION WHEN OTHERS THEN
+        GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+
+        RAISE WARNING
+            'Sandbox classification needs review: % %',
+            SQLSTATE,v_error;
+
+        UPDATE commerce.service_orders
+        SET source_metadata=
+            coalesce(source_metadata,'{}'::jsonb)
+            || jsonb_build_object(
+                'paymentProjectionReview',
+                jsonb_build_object(
+                    'required',true,
+                    'reason','VERIFIED_QR_FINANCE_CLASSIFICATION_REVIEW'
+                )
+            )
+        WHERE id=p_order_id
+          AND tenant_id=p_tenant_id;
+
+        RETURN r||jsonb_build_object(
+            'projectionReviewRequired',true
+        );
+    END;
+
+    RETURN r;
+END
+$function$;
+
+REVOKE ALL ON FUNCTION
+public.qs_opps106_settle_counter_qr(
+    uuid,uuid,uuid,bigint,text,jsonb
+)
+FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION
+public.qs_opps106_settle_counter_qr(
+    uuid,uuid,uuid,bigint,text,jsonb
+)
+TO service_role;
+
+DO $sandbox_authority$
+BEGIN
+    IF has_function_privilege(
+        'anon',
+        'public.qs_opps106_settle_counter_qr(uuid,uuid,uuid,bigint,text,jsonb)',
+        'EXECUTE'
+    ) OR has_function_privilege(
+        'authenticated',
+        'public.qs_opps106_settle_counter_qr(uuid,uuid,uuid,bigint,text,jsonb)',
+        'EXECUTE'
+    ) OR has_function_privilege(
+        'service_role',
+        'commerce.qs_opps106_settle_existing_sandbox(uuid,uuid,uuid,bigint,text,jsonb)',
+        'EXECUTE'
+    ) THEN
+        RAISE EXCEPTION 'SANDBOX_AUTHORITY_EXPOSED';
+    END IF;
+
+    RAISE NOTICE
+        'PASS R3-A: Post-settlement sandbox classification connected';
+END
+$sandbox_authority$;
+
+RESET ROLE;
+
+
+
+
+SET LOCAL ROLE postgres;
+
+-- Preserve existing callback observation behavior and extend
+-- identity comparisons across different payment statuses.
+
+DO $observer$
+DECLARE
+    d text;
+    args text;
+    a text;
+BEGIN
+    SELECT pg_get_functiondef(p.oid),
+           pg_get_function_arguments(p.oid)
+    INTO d,args
+    FROM pg_proc p
+    WHERE p.oid=
+        'qr_payments.opps106_observe_callback(text,text,uuid,uuid,uuid,bigint)'::regprocedure;
+
+    a:='qr_payments.opps106_observe_callback(';
+
+    IF length(d)-length(replace(d,a,''))<>length(a)
+       OR position('SECURITY DEFINER' in d)>0
+    THEN
+        RAISE EXCEPTION 'OBSERVER_BOUNDARY_MISMATCH';
+    END IF;
+
+    EXECUTE replace(
+        d,a,
+        'qr_payments.opps106_observe_callback_original('
+    );
+
+    EXECUTE format($ddl$
+        CREATE OR REPLACE FUNCTION
+        qr_payments.opps106_observe_callback(%s)
+        RETURNS boolean
+        LANGUAGE plpgsql
+        SECURITY INVOKER
+        SET search_path TO 'pg_catalog'
+        AS $body$
+        DECLARE
+            changed boolean;
+        BEGIN
+            changed:=
+                qr_payments.opps106_observe_callback_original(
+                    $1,$2,$3,$4,$5,$6
+                );
+
+            -- The original helper holds the transaction-level
+            -- reference lock. Status changes do not create
+            -- a new gateway transaction identity.
+
+            RETURN coalesce(changed,false)
+                OR EXISTS (
+                    SELECT 1
+                    FROM qr_payments.opps106_callback_observations x
+                    WHERE x.gateway_payment_id=btrim($1)
+                      AND (
+                          x.claimed_request_id IS DISTINCT FROM $3
+                          OR x.claimed_order_id IS DISTINCT FROM $4
+                          OR x.claimed_tenant_id IS DISTINCT FROM $5
+                          OR x.amount_cents IS DISTINCT FROM $6
+                      )
+                )
+                OR EXISTS (
+                    SELECT 1
+                    FROM qr_payments.noncomplete_events x
+                    WHERE x.gateway_payment_id=btrim($1)
+                      AND (
+                          x.claimed_request_id IS DISTINCT FROM $3
+                          OR x.claimed_order_id IS DISTINCT FROM $4
+                          OR x.claimed_tenant_id IS DISTINCT FROM $5
+                          OR x.amount_cents IS DISTINCT FROM $6
+                      )
+                );
+        END
+        $body$;
+    $ddl$,args);
+
+    RAISE NOTICE 'PASS A1: Cross-status identity protection installed';
+END
+$observer$;
+
+REVOKE ALL ON FUNCTION
+qr_payments.opps106_observe_callback_original(
+    text,text,uuid,uuid,uuid,bigint
+)
+FROM PUBLIC,anon,authenticated,service_role;
+
+-- Separate review evidence from accepted financial receipts.
+-- No raw ITN, merchant secret or customer details are retained.
+
+CREATE TABLE commerce.opps106_legacy_capture_reviews (
+    gateway_payment_id text NOT NULL,
+    service_order_id uuid NOT NULL,
+    tenant_id uuid NOT NULL,
+    amount numeric NOT NULL,
+    reason text NOT NULL DEFAULT
+        'ADDITIONAL_CAPTURE_ON_PAID_ORDER',
+    review_status text NOT NULL DEFAULT 'needs_review',
+    first_seen_at timestamptz NOT NULL DEFAULT now(),
+
+    PRIMARY KEY (
+        gateway_payment_id,
+        service_order_id,
+        tenant_id,
+        amount
+    ),
+
+    CHECK (length(btrim(gateway_payment_id))>0),
+
+    CHECK (
+        amount>0
+        AND amount::text NOT IN (
+            'NaN','Infinity','-Infinity'
+        )
+    ),
+
+    CHECK (review_status IN ('needs_review','resolved'))
+);
+
+ALTER TABLE commerce.opps106_legacy_capture_reviews
+ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE
+commerce.opps106_legacy_capture_reviews
+FROM PUBLIC,anon,authenticated,service_role;
+
+DO $recorder$
+DECLARE
+    d text;
+    a text;
+    b text;
+BEGIN
+    IF md5(pg_get_functiondef(
+        'commerce.qs_apply_payfast_payment(uuid,numeric,text,jsonb)'::regprocedure
+    ))<>'9a821331d43afcd04304afd758de163d'
+    THEN
+        RAISE EXCEPTION 'CANONICAL_RECORDER_CHANGED';
+    END IF;
+
+    d:=pg_get_functiondef(
+        'commerce.qs_apply_payfast_payment(uuid,numeric,text,jsonb)'::regprocedure
+    );
+
+    a:='  v_expected := round(v_order.total_amount,2);';
+
+    b:=$body$
+
+  if p_amount::text in ('NaN','Infinity','-Infinity') then
+    return jsonb_build_object(
+        'ok',false,'reason','invalid_args'
+    );
+  end if;
+
+  -- Order lock was acquired by the original recorder.
+  -- Use the same reference lock as live QR settlement.
+
+  perform pg_advisory_xact_lock(
+      hashtextextended(
+          'jointx:payfast:'||btrim(p_pf_payment_id),0
+      )
+  );
+
+  if v_order.payment_status='paid'
+     and not exists (
+         select 1
+         from commerce.service_order_payments p
+         where p.provider='payfast'
+           and p.pf_payment_id=btrim(p_pf_payment_id)
+     )
+  then
+      insert into commerce.opps106_legacy_capture_reviews(
+          gateway_payment_id,
+          service_order_id,
+          tenant_id,
+          amount
+      ) values (
+          btrim(p_pf_payment_id),
+          v_order.id,
+          v_order.tenant_id,
+          p_amount
+      )
+      on conflict do nothing;
+
+      return jsonb_build_object(
+          'ok',true,
+          'ignored',true,
+          'duplicate',false,
+          'reason','different_payment_reference_for_paid_order',
+          'requiresReview',true,
+          'conflictRecorded',true,
+          'paymentStatus','paid',
+          'orderId',v_order.id,
+          'orderNumber',v_order.order_number
+      );
+  end if;
+
+  -- A reference awaiting reconciliation cannot fund
+  -- another order automatically.
+
+  if exists (
+      select 1
+      from commerce.opps106_legacy_capture_reviews x
+      where x.gateway_payment_id=btrim(p_pf_payment_id)
+  )
+  then
+      return jsonb_build_object(
+          'ok',false,
+          'reason','payment_reference_requires_review',
+          'requiresReview',true
+      );
+  end if;
+
+$body$;
+
+    IF length(d)-length(replace(d,a,''))<>length(a) THEN
+        RAISE EXCEPTION 'CANONICAL_RECORDER_BOUNDARY_MISMATCH';
+    END IF;
+
+    EXECUTE replace(d,a,b||a);
+
+    RAISE NOTICE 'PASS A2: Legacy additional-capture review installed';
+END
+$recorder$;
+
+RESET ROLE;
+
+DO $authority$
+DECLARE
+    role_name text;
+BEGIN
+    FOREACH role_name IN ARRAY ARRAY[
+        'anon','authenticated','service_role'
+    ]
+    LOOP
+        IF has_table_privilege(
+            role_name,
+            'commerce.opps106_legacy_capture_reviews',
+            'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'
+        ) OR has_function_privilege(
+            role_name,
+            'qr_payments.opps106_observe_callback_original(text,text,uuid,uuid,uuid,bigint)',
+            'EXECUTE'
+        ) OR has_function_privilege(
+            role_name,
+            'qr_payments.opps106_observe_callback(text,text,uuid,uuid,uuid,bigint)',
+            'EXECUTE'
+        ) THEN
+            RAISE EXCEPTION 'PRIVATE_AUTHORITY_EXPOSED: %',
+                role_name;
+        END IF;
+    END LOOP;
+
+    RAISE NOTICE 'PASS A3: Reconciliation evidence remains private';
+END
+$authority$;
+
+SET LOCAL ROLE postgres;
+
+DO $cross_path$
+DECLARE
+    d text;
+    a text;
+    b text;
+BEGIN
+    d:=pg_get_functiondef(
+        'commerce.qs_apply_payfast_payment(uuid,numeric,text,jsonb)'::regprocedure
+    );
+
+    a:=$anchor$  if v_order.payment_status='paid'
+     and not exists ($anchor$;
+
+    b:=$body$
+
+  -- The existing order and provider-reference locks
+  -- must already be held at this point.
+
+  if exists (
+      select 1
+      from qr_payments.payment_exceptions x
+      where x.gateway_payment_id=btrim(p_pf_payment_id)
+  )
+  or exists (
+      select 1
+      from qr_payments.unmatched_captures x
+      where x.gateway_payment_id=btrim(p_pf_payment_id)
+  )
+  or exists (
+      select 1
+      from qr_payments.opps106_callback_observations x
+      where x.gateway_payment_id=btrim(p_pf_payment_id)
+        and (
+            x.claimed_order_id is distinct from v_order.id
+            or x.claimed_tenant_id is distinct from
+                v_order.tenant_id
+            or x.amount_cents is distinct from p_amount*100
+        )
+  )
+  or (
+      exists (
+          select 1
+          from qr_payments.noncomplete_events x
+          where x.gateway_payment_id=btrim(p_pf_payment_id)
+      )
+      and not exists (
+          select 1
+          from commerce.service_order_payments p
+          where p.provider='payfast'
+            and p.status='completed'
+            and p.pf_payment_id=btrim(p_pf_payment_id)
+            and p.service_order_id=v_order.id
+            and p.tenant_id=v_order.tenant_id
+            and p.amount=p_amount
+      )
+  )
+  then
+      insert into commerce.opps106_legacy_capture_reviews(
+          gateway_payment_id,
+          service_order_id,
+          tenant_id,
+          amount,
+          reason
+      ) values (
+          btrim(p_pf_payment_id),
+          v_order.id,
+          v_order.tenant_id,
+          p_amount,
+          'QR_REFERENCE_REQUIRES_REVIEW'
+      )
+      on conflict do nothing;
+
+      return jsonb_build_object(
+          'ok',false,
+          'reason','qr_reference_requires_review',
+          'requiresReview',true,
+          'conflictRecorded',true
+      );
+  end if;
+
+$body$;
+
+    IF length(d)-length(replace(d,a,''))<>length(a)
+       OR position('pg_advisory_xact_lock' in d)=0
+    THEN
+        RAISE EXCEPTION 'LEGACY_GUARD_BOUNDARY_MISMATCH';
+    END IF;
+
+    EXECUTE replace(d,a,b||a);
+
+    RAISE NOTICE
+        'PASS C1: QR review references protected in legacy recorder';
+END
+$cross_path$;
+
+-- Preserve the verified settlement functions as private
+-- helpers and add a shared legacy-review boundary.
+
+DO $wrappers$
+DECLARE
+    fn text;
+    helper text;
+    d text;
+    a text;
+    signature text;
+BEGIN
+    FOREACH fn IN ARRAY ARRAY[
+        'qs_opps106_settle_counter_qr_live_candidate',
+        'qs_opps106_settle_counter_qr'
+    ]
+    LOOP
+        signature:='public.'||fn||
+            '(uuid,uuid,uuid,bigint,text,jsonb)';
+
+        helper:=CASE
+            WHEN fn LIKE '%live_candidate'
+            THEN 'opps106_rc5c_live_settlement'
+            ELSE 'opps106_rc5c_sandbox_settlement'
+        END;
+
+        d:=pg_get_functiondef(signature::regprocedure);
+
+        a:='public.'||fn||'(';
+
+        IF length(d)-length(replace(d,a,''))<>length(a)
+           OR length(d)-length(
+               replace(d,'SECURITY DEFINER','')
+           )<>length('SECURITY DEFINER')
+        THEN
+            RAISE EXCEPTION
+                'SETTLEMENT_BOUNDARY_MISMATCH: %',fn;
+        END IF;
+
+        d:=replace(
+            d,a,'commerce.'||helper||'('
+        );
+
+        d:=replace(
+            d,'SECURITY DEFINER','SECURITY INVOKER'
+        );
+
+        EXECUTE d;
+
+        EXECUTE format(
+            'REVOKE ALL ON FUNCTION commerce.%I(uuid,uuid,uuid,bigint,text,jsonb) FROM PUBLIC,anon,authenticated,service_role',
+            helper
+        );
+
+        EXECUTE format($ddl$
+            CREATE OR REPLACE FUNCTION public.%I(
+                p_request_id uuid,
+                p_order_id uuid,
+                p_tenant_id uuid,
+                p_amount_cents bigint,
+                p_pf_payment_id text,
+                p_raw_itn jsonb
+            )
+            RETURNS jsonb
+            LANGUAGE plpgsql
+            SECURITY DEFINER
+            SET search_path TO 'pg_catalog'
+            AS $function$
+            BEGIN
+                IF coalesce(auth.role(),'')<>'service_role'
+                   AND session_user NOT IN (
+                       'postgres','supabase_admin'
+                   )
+                THEN
+                    RAISE EXCEPTION USING
+                        errcode='42501',
+                        message='Trusted backend required';
+                END IF;
+
+                IF p_request_id IS NULL
+                   OR p_order_id IS NULL
+                   OR p_tenant_id IS NULL
+                   OR p_amount_cents IS NULL
+                   OR p_amount_cents<=0
+                   OR nullif(btrim(p_pf_payment_id),'') IS NULL
+                   OR length(btrim(p_pf_payment_id))>180
+                THEN
+                    RETURN jsonb_build_object(
+                        'ok',false,
+                        'reason','INVALID_IDENTITY'
+                    );
+                END IF;
+
+                -- Preserve order -> QR -> reference lock order.
+
+                PERFORM 1 FROM commerce.service_orders
+                WHERE id=p_order_id FOR UPDATE;
+
+                PERFORM 1 FROM qr_payments.payment_requests
+                WHERE id=p_request_id FOR UPDATE;
+
+                PERFORM pg_advisory_xact_lock(
+                    hashtextextended(
+                        'jointx:payfast:'||
+                        btrim(p_pf_payment_id),0
+                    )
+                );
+
+                IF EXISTS (
+                    SELECT 1
+                    FROM commerce.opps106_legacy_capture_reviews x
+                    WHERE x.gateway_payment_id=
+                        btrim(p_pf_payment_id)
+                )
+                THEN
+                    RETURN
+                        public.qs_opps106_quarantine_verified_qr_capture(
+                            p_request_id,
+                            p_order_id,
+                            p_tenant_id,
+                            p_amount_cents,
+                            p_pf_payment_id,
+                            'CAPTURE_REQUIRES_RECONCILIATION'
+                        );
+                END IF;
+
+                RETURN commerce.%I(
+                    p_request_id,
+                    p_order_id,
+                    p_tenant_id,
+                    p_amount_cents,
+                    p_pf_payment_id,
+                    p_raw_itn
+                );
+            END
+            $function$;
+        $ddl$,fn,helper);
+
+        EXECUTE format(
+            'REVOKE ALL ON FUNCTION public.%I(uuid,uuid,uuid,bigint,text,jsonb) FROM PUBLIC,anon,authenticated',
+            fn
+        );
+
+        EXECUTE format(
+            'GRANT EXECUTE ON FUNCTION public.%I(uuid,uuid,uuid,bigint,text,jsonb) TO service_role',
+            fn
+        );
+    END LOOP;
+
+    RAISE NOTICE
+        'PASS C2: Both QR settlement paths respect legacy review';
+END
+$wrappers$;
+
+RESET ROLE;
+
+
+DO $hosted_acceptance$
+DECLARE
+    role_name text;
+    fn text;
+    table_name text;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM qr_payments.issuance_controls
+        WHERE enabled
+    ) OR EXISTS (
+        SELECT 1 FROM qr_payments.live_gateway_policy
+        WHERE enabled
+           OR merchant_id IS NOT NULL
+           OR approved_at IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'LIVE_ISSUANCE_UNSAFE';
+    END IF;
+
+    RAISE NOTICE
+        'PASS RC6-B2: Live payment issuance disabled';
+
+    FOREACH table_name IN ARRAY ARRAY[
+        'qr_payments.live_gateway_policy',
+        'qr_payments.opps106_callback_observations',
+        'commerce.opps106_legacy_capture_reviews'
+    ]
+    LOOP
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_class
+            WHERE oid=to_regclass(table_name)
+              AND relrowsecurity
+              AND pg_get_userbyid(relowner)='postgres'
+        ) THEN
+            RAISE EXCEPTION
+                'PRIVATE_TABLE_AUTHORITY_FAILED: %',table_name;
+        END IF;
+
+        FOREACH role_name IN ARRAY ARRAY[
+            'anon','authenticated','service_role'
+        ]
+        LOOP
+            IF has_table_privilege(
+                role_name,table_name,
+                'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'
+            ) THEN
+                RAISE EXCEPTION
+                    'PRIVATE_TABLE_EXPOSED: % %',
+                    role_name,table_name;
+            END IF;
+        END LOOP;
+    END LOOP;
+
+    RAISE NOTICE
+        'PASS RC6-B3: Private reconciliation evidence protected';
+
+    FOREACH fn IN ARRAY ARRAY[
+        'public.qs_opps106_settle_counter_qr_live_candidate(uuid,uuid,uuid,bigint,text,jsonb)',
+        'public.qs_opps106_settle_counter_qr(uuid,uuid,uuid,bigint,text,jsonb)',
+        'public.qs_opps106_quarantine_verified_qr_capture(uuid,uuid,uuid,bigint,text,text)',
+        'public.qs_opps106_record_noncomplete_review(uuid,uuid,uuid,bigint,text,text)',
+        'public.qs_opps106_record_counter_qr_noncomplete_live_candidate(uuid,uuid,uuid,bigint,text,text)',
+        'public.qs_opps106_start_counter_qr_checkout_live_candidate(uuid,text,text)',
+        'public.apply_invoice_payfast_payment(uuid,numeric,text,jsonb)',
+        'public.qs_apply_quick_solution_payment(uuid,numeric,text,jsonb)'
+    ]
+    LOOP
+        IF has_function_privilege(
+            'anon',fn,'EXECUTE'
+        ) OR has_function_privilege(
+            'authenticated',fn,'EXECUTE'
+        ) OR NOT has_function_privilege(
+            'service_role',fn,'EXECUTE'
+        ) THEN
+            RAISE EXCEPTION
+                'BACKEND_AUTHORITY_FAILED: %',fn;
+        END IF;
+    END LOOP;
+
+    RAISE NOTICE
+        'PASS RC6-B4: Payment settlement permissions protected';
+
+    RAISE NOTICE
+        'PASS RC6-B5: Hosted release rehearsal complete';
+END
+$hosted_acceptance$;
+
+
+-- Permanent installation remains subject to approval.
+-- This draft intentionally retains ROLLBACK.
+
+
+-- RC6-J precommit checks; preserve all existing data, definitions and disabled controls.
+DO $rc6j_acceptance$
+DECLARE r record; n bigint; h text;
+BEGIN
+ FOR r IN SELECT * FROM pg_temp.rc6j_data ORDER BY relation_name LOOP
+  EXECUTE format('SELECT count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),'','' ORDER BY md5(to_jsonb(t)::text)),'''')) FROM %s t',r.relation_name) INTO n,h;
+  IF n IS DISTINCT FROM r.row_count OR h IS DISTINCT FROM r.fingerprint THEN RAISE EXCEPTION 'RC6J existing data changed: %',r.relation_name; END IF;
+ END LOOP;
+ IF EXISTS((SELECT * FROM pg_temp.rc6j_brands EXCEPT SELECT * FROM pg_temp.rc6j_brands_current) UNION ALL (SELECT * FROM pg_temp.rc6j_brands_current EXCEPT SELECT * FROM pg_temp.rc6j_brands)) THEN RAISE EXCEPTION 'RC6J Brands functions changed'; END IF;
+ IF EXISTS((SELECT * FROM pg_temp.rc6j_views EXCEPT SELECT * FROM pg_temp.rc6j_views_current) UNION ALL (SELECT * FROM pg_temp.rc6j_views_current EXCEPT SELECT * FROM pg_temp.rc6j_views)) THEN RAISE EXCEPTION 'RC6J existing views changed'; END IF;
+ IF (SELECT count(*) FROM qr_payments.live_gateway_policy)<>1 OR NOT EXISTS(SELECT 1 FROM qr_payments.live_gateway_policy WHERE target_type='cafe_order' AND NOT enabled AND merchant_id IS NULL AND approved_at IS NULL AND approved_by IS NULL) OR EXISTS(SELECT 1 FROM qr_payments.issuance_controls WHERE enabled) OR EXISTS(SELECT 1 FROM qr_payments.payment_requests WHERE checkout_environment='live' OR gateway_environment='live') OR EXISTS(SELECT 1 FROM qr_payments.opps106_callback_observations) OR EXISTS(SELECT 1 FROM commerce.opps106_legacy_capture_reviews) THEN RAISE EXCEPTION 'RC6J unsafe install state'; END IF;
+ IF (SELECT count(*) FROM supabase_migrations.schema_migrations)<>230 THEN RAISE EXCEPTION 'RC6J ledger changed before recording'; END IF;
+ RAISE NOTICE 'RC6J PRECOMMIT CHECKS PASSED: 178 existing tables, 13 Brands functions, views, disabled issuance';
+END;
+$rc6j_acceptance$;
+DROP VIEW pg_temp.rc6j_brands_current;
+DROP VIEW pg_temp.rc6j_views_current;
