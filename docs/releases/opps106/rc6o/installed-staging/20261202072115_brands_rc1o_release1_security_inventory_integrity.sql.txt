@@ -1,0 +1,1811 @@
+-- RC1O: Joint X XOS Staging ONLY. Approved fresh recovery archive SHA256 a6fc97e05efa6732bb927f6e3b46fc3e6c6066474cc0f00760e2eb09759949e0.
+-- Migration endpoint records this complete submission. Do not replay independently or on production.
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='90s';
+SET LOCAL jointx.rc1m_approved_target='tijiamrfnxrbitafiflj';
+LOCK TABLE public.tenants, public.orders, public.opps_invoices, public.opps_invoice_items, public.inventory, public.inventory_products, public.inventory_variants, public.inventory_variant_reservations, public.inventory_movements, public.order_line_component_snapshots, public.purchase_orders, public.shipping_methods, supabase_migrations.schema_migrations IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+DO $rc1o_execution_gate$
+DECLARE h text;
+BEGIN
+ IF current_user<>'postgres' OR NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=current_user AND NOT rolsuper AND rolbypassrls) THEN RAISE EXCEPTION 'RC1O unexpected migration execution role'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND datname=current_database() AND backend_type='client backend' AND xact_start IS NOT NULL AND state IS DISTINCT FROM 'idle') THEN RAISE EXCEPTION 'RC1O another client transaction is active'; END IF;
+ SELECT md5(jsonb_agg(CASE WHEN s.id IN ('05b6cfdf-35e6-4f36-85b6-af9ff414c7ef','3fb48e8f-fe6c-4799-8c07-8ec32f037fda') THEN to_jsonb(s)-'inventory_product_id' ELSE to_jsonb(s) END ORDER BY s.id)::text) INTO h FROM public.order_line_component_snapshots s;
+ PERFORM set_config('jointx.rc1o_snapshot_hash',h,true);
+END;
+$rc1o_execution_gate$;
+-- JOINT X BRANDS RELEASE 1 / RC1M FORWARD MIGRATION BODY -- REVIEW ONLY
+-- Source: verified RC1G rehearsal SHA256 3f4aa3a486119c5f5e6fb4ff3bc2b117c95b44f994b5a16c49fa1e33c983dcd1.
+-- Intended for Joint X XOS Staging only (project tijiamrfnxrbitafiflj).
+-- NOT a migration-history entry. Do not run with db push or run standalone.
+-- This file supplies neither the approval marker nor a COMMIT. A separately
+-- reviewed transaction runner must verify the project and maintenance window,
+-- record the actual migration version, and explicitly approve the two test-row repairs.
+-- The marker is a safety interlock, NOT proof of project identity.
+DO $rc1m_preflight$
+BEGIN
+ IF current_setting('jointx.rc1m_approved_target',true) IS DISTINCT FROM 'tijiamrfnxrbitafiflj'
+ THEN RAISE EXCEPTION 'RC1M REVIEW ONLY: explicit staging approval and verified transaction runner required'; END IF;
+ IF (SELECT count(*) FROM supabase_migrations.schema_migrations)<>229 OR
+ (SELECT md5(string_agg(version||'|'||coalesce(name,''),E'\n' ORDER BY version)) FROM supabase_migrations.schema_migrations) IS DISTINCT FROM '8712dafe4f8f64112d2ccaf5065f97c9' THEN RAISE EXCEPTION 'RC1M staging ledger changed'; END IF;
+ IF to_regclass('public.inventory_reservation_outstanding_v') IS NOT NULL OR to_regnamespace('inventory_operations_private') IS NOT NULL OR to_regprocedure('public.inventory_consume_reservation_v2(uuid,uuid,numeric,text,text,uuid)') IS NOT NULL OR to_regprocedure('public.get_invoice_order_production_conflicts(uuid,text[])') IS NOT NULL THEN RAISE EXCEPTION 'RC1M candidate already present'; END IF;
+ IF (SELECT count(*) FROM public.tenants)<>3 OR (SELECT count(*) FROM public.orders)<>45 OR (SELECT count(*) FROM public.order_line_component_snapshots)<>66 OR (SELECT count(*) FROM public.inventory_products)<>2 OR (SELECT count(*) FROM public.inventory_variants)<>4 OR (SELECT count(*) FROM public.inventory_variant_reservations)<>0 OR (SELECT count(*) FROM public.inventory_movements)<>0 OR (SELECT count(*) FROM public.shipping_methods)<>2 THEN RAISE EXCEPTION 'RC1M staging data baseline changed'; END IF;
+    IF (SELECT md5(regexp_replace(prosrc, '[[:space:]]+', ' ', 'g')) FROM pg_proc WHERE oid='public.inventory_consume_reservation(uuid,uuid,numeric,text,text)'::regprocedure) IS DISTINCT FROM 'b4fce15eb8122df9a16c48fb22e84034' THEN RAISE EXCEPTION 'Baseline function changed: inventory_consume_reservation(uuid,uuid,numeric,text,text)'; END IF;
+    IF (SELECT md5(regexp_replace(prosrc, '[[:space:]]+', ' ', 'g')) FROM pg_proc WHERE oid='public.inventory_recalculate_line_reservations(uuid,uuid,text)'::regprocedure) IS DISTINCT FROM '3a416facfbe2049b14f9a3602badb438' THEN RAISE EXCEPTION 'Baseline function changed: inventory_recalculate_line_reservations(uuid,uuid,text)'; END IF;
+    IF (SELECT md5(regexp_replace(prosrc, '[[:space:]]+', ' ', 'g')) FROM pg_proc WHERE oid='public.inventory_release_reservation(uuid,uuid,text)'::regprocedure) IS DISTINCT FROM '8c35ee6657f1a99a6081a03b9d99dcd9' THEN RAISE EXCEPTION 'Baseline function changed: inventory_release_reservation(uuid,uuid,text)'; END IF;
+    IF (SELECT md5(regexp_replace(prosrc, '[[:space:]]+', ' ', 'g')) FROM pg_proc WHERE oid='public.inventory_reserve_variant(uuid,uuid,text,uuid,uuid,numeric,text)'::regprocedure) IS DISTINCT FROM '623f7f6b5ef271711a5fe653fbd1e693' THEN RAISE EXCEPTION 'Baseline function changed: inventory_reserve_variant(uuid,uuid,text,uuid,uuid,numeric,text)'; END IF;
+ IF (SELECT md5(regexp_replace(prosrc,'[[:space:]]+',' ','g')) FROM pg_proc WHERE oid='public.apply_invoice_order_sync(uuid,uuid,jsonb,jsonb,jsonb,boolean,numeric)'::regprocedure) IS DISTINCT FROM 'b8e44ac2a073a9bcc561204e1c47418a' THEN RAISE EXCEPTION 'RC1C baseline changed: apply_invoice_order_sync'; END IF;
+ IF (SELECT md5(regexp_replace(prosrc,'[[:space:]]+',' ','g')) FROM pg_proc WHERE oid='public.duplicate_order_line_with_snapshots(uuid,text,text)'::regprocedure) IS DISTINCT FROM '6f4264172f34ca8084926dab22d2b119' THEN RAISE EXCEPTION 'RC1C baseline changed: duplicate_order_line_with_snapshots'; END IF;
+ IF (SELECT md5(regexp_replace(prosrc,'[[:space:]]+',' ','g')) FROM pg_proc WHERE oid='public.sync_order_inventory_movements()'::regprocedure) IS DISTINCT FROM '1327c209556b4a7a7a02a6c9df203bf6' THEN RAISE EXCEPTION 'RC1C baseline changed: sync_order_inventory_movements'; END IF;
+ IF (SELECT md5(regexp_replace(prosrc,'[[:space:]]+',' ','g')) FROM pg_proc WHERE oid='public.admin_get_brands_stock_preparation(uuid)'::regprocedure) IS DISTINCT FROM 'a97817ef80ebbe3598c912b5e31cfae8' THEN RAISE EXCEPTION 'RC1C baseline changed: admin_get_brands_stock_preparation'; END IF;
+ IF (SELECT md5(regexp_replace(prosrc,'[[:space:]]+',' ','g')) FROM pg_proc WHERE oid='public._shipping_staff_tenant(uuid)'::regprocedure) IS DISTINCT FROM 'f63ff78acc4ba4004135c4152043ab92' THEN RAISE EXCEPTION 'RC1M baseline shipping helper changed'; END IF;
+ IF (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.inventory_consume_reservation(uuid,uuid,numeric,text,text)'::regprocedure) IS DISTINCT FROM 'postgres' THEN RAISE EXCEPTION 'RC1M legacy owner changed'; END IF;
+END;
+$rc1m_preflight$;
+
+-- RC1A: inventory and shipping containment.
+REVOKE TRUNCATE ON TABLE public.inventory, public.inventory_products,
+    public.inventory_variants, public.inventory_variant_reservations,
+    public.inventory_movements, public.order_line_component_snapshots,
+    public.purchase_orders FROM anon, authenticated, service_role, PUBLIC;
+
+REVOKE INSERT, UPDATE, DELETE ON public.inventory_variant_reservations
+    FROM anon, authenticated, PUBLIC;
+REVOKE INSERT, UPDATE, DELETE ON public.inventory_movements FROM anon, PUBLIC;
+REVOKE UPDATE, DELETE ON public.inventory_movements FROM authenticated;
+DO $columns$
+DECLARE cols text;
+BEGIN
+    SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) INTO cols
+      FROM pg_attribute WHERE attrelid='public.inventory_variant_reservations'::regclass
+      AND attnum>0 AND NOT attisdropped;
+    EXECUTE format('REVOKE INSERT (%s), UPDATE (%s) ON public.inventory_variant_reservations FROM anon, authenticated, PUBLIC',cols,cols);
+    SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) INTO cols
+      FROM pg_attribute WHERE attrelid='public.inventory_movements'::regclass
+      AND attnum>0 AND NOT attisdropped;
+    EXECUTE format('REVOKE INSERT (%s), UPDATE (%s) ON public.inventory_movements FROM anon, PUBLIC',cols,cols);
+    EXECUTE format('REVOKE UPDATE (%s) ON public.inventory_movements FROM authenticated',cols);
+END;
+$columns$;
+
+CREATE POLICY rc1_movement_insert_guard ON public.inventory_movements
+AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (
+    auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE
+    AND public.can_access_tenant(tenant_id) IS TRUE
+    AND public.has_tenant_permission(tenant_id,'inventory.write') IS TRUE
+    AND related_reservation_id IS NULL
+);
+
+CREATE POLICY rc1_inventory_variants_read ON public.inventory_variants
+AS RESTRICTIVE FOR SELECT TO authenticated USING (
+    auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE
+    AND public.can_access_tenant(tenant_id) IS TRUE
+    AND public.has_tenant_permission(tenant_id,'inventory.read') IS TRUE
+);
+
+CREATE POLICY rc1_inventory_variant_reservations_read ON public.inventory_variant_reservations
+AS RESTRICTIVE FOR SELECT TO authenticated USING (
+    auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE
+    AND public.can_access_tenant(tenant_id) IS TRUE
+    AND public.has_tenant_permission(tenant_id,'inventory.read') IS TRUE
+);
+
+CREATE POLICY rc1_inventory_movements_read ON public.inventory_movements
+AS RESTRICTIVE FOR SELECT TO authenticated USING (
+    auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE
+    AND public.can_access_tenant(tenant_id) IS TRUE
+    AND public.has_tenant_permission(tenant_id,'inventory.read') IS TRUE
+);
+
+-- Additive per-reservation read projection for the OPPS dry-run UI.
+-- Uses the same tenant/variant-linked movement accounting as R3.6B.
+CREATE VIEW public.inventory_reservation_outstanding_v
+WITH (security_invoker=true) AS
+WITH consumption AS (
+    SELECT tenant_id, inventory_variant_id, related_reservation_id,
+           -SUM(quantity_delta) AS consumed_qty
+    FROM public.inventory_movements WHERE related_reservation_id IS NOT NULL
+    GROUP BY tenant_id, inventory_variant_id, related_reservation_id
+)
+SELECT r.id, r.tenant_id, r.order_id, r.line_id,
+       r.order_line_component_snapshot_id, r.inventory_variant_id,
+       r.quantity, r.status, COALESCE(c.consumed_qty,0::numeric) AS consumed_qty,
+       CASE WHEN r.status='active' THEN GREATEST(r.quantity-COALESCE(c.consumed_qty,0::numeric),0::numeric)
+            ELSE 0::numeric END AS outstanding_qty
+FROM public.inventory_variant_reservations r LEFT JOIN consumption c
+ON c.related_reservation_id=r.id AND c.tenant_id=r.tenant_id
+AND c.inventory_variant_id=r.inventory_variant_id;
+ALTER VIEW public.inventory_reservation_outstanding_v OWNER TO postgres;
+REVOKE ALL ON public.inventory_reservation_outstanding_v FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON public.inventory_reservation_outstanding_v TO authenticated, service_role;
+
+CREATE OR REPLACE VIEW public.inventory_variant_availability_v
+WITH (security_invoker=true) AS
+WITH outstanding AS (
+    SELECT tenant_id, inventory_variant_id, SUM(outstanding_qty) AS reserved_qty
+    FROM public.inventory_reservation_outstanding_v WHERE status='active'
+    GROUP BY tenant_id, inventory_variant_id
+)
+SELECT iv.tenant_id, iv.id AS inventory_variant_id, iv.inventory_product_id,
+       iv.internal_sku, iv.colour_name, iv.size_name, iv.is_active AS variant_is_active,
+       iv.on_hand_qty, iv.balance_verified_at, COALESCE(r.reserved_qty,0::numeric) AS reserved_qty,
+       iv.on_hand_qty-COALESCE(r.reserved_qty,0::numeric) AS available_qty
+FROM public.inventory_variants iv LEFT JOIN outstanding r
+ON r.inventory_variant_id=iv.id AND r.tenant_id=iv.tenant_id;
+REVOKE ALL ON public.inventory_variant_availability_v FROM anon, PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.inventory_consume_reservation(p_tenant_id uuid, p_reservation_id uuid, p_quantity numeric, p_movement_type text DEFAULT 'order_pick'::text, p_reason text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_reservation public.inventory_variant_reservations;
+  v_variant public.inventory_variants;
+  v_already_consumed numeric;
+  v_before numeric;
+  v_after numeric;
+  v_movement public.inventory_movements;
+  v_new_status text;
+  v_remaining numeric;
+  v_total_consumed numeric;
+  v_actor_email text;
+  v_actor_name text;
+begin
+  if auth.uid() is null or public.has_tenant_permission(p_tenant_id,'inventory.write') is not true then
+    raise exception using errcode='42501', message='INVENTORY_WRITE_PERMISSION_REQUIRED';
+  end if;
+  if not public.is_opps_staff() then
+    raise exception 'INVENTORY_CONSUME_FORBIDDEN: staff access required';
+  end if;
+  if not public.can_access_tenant(p_tenant_id) then
+    raise exception 'INVENTORY_CONSUME_FORBIDDEN: tenant access denied';
+  end if;
+  if p_quantity is null or p_quantity <= 0 then
+    raise exception 'INVENTORY_CONSUME_INVALID_QUANTITY: quantity must be positive';
+  end if;
+  if p_movement_type not in ('order_pick', 'damage', 'manual_adjust', 'return', 'count', 'receive', 'transfer') then
+    raise exception 'INVENTORY_CONSUME_INVALID_MOVEMENT_TYPE: %', p_movement_type;
+  end if;
+
+  -- Server-derived actor identity only - see 202608220002 for why this
+  -- lookup is guaranteed to find a row once is_opps_staff() has passed.
+  select u.user_email, u.full_name into v_actor_email, v_actor_name
+  from public.users u
+  where u.auth_user_id = auth.uid() and coalesce(u.is_active, true)
+  order by u.created_at asc
+  limit 1;
+  if v_actor_email is null then
+    raise exception 'INVENTORY_ACTOR_UNRESOLVED: authenticated user does not resolve to a valid OPPS staff identity';
+  end if;
+
+  -- Lock order: reservation first, then variant - unchanged from the
+  -- existing implementation, consistent across every RPC in this set.
+  select * into v_reservation
+  from public.inventory_variant_reservations
+  where id = p_reservation_id and tenant_id = p_tenant_id
+  for update;
+  if not found then
+    raise exception 'INVENTORY_CONSUME_NOT_FOUND: reservation does not exist for this tenant';
+  end if;
+  if v_reservation.status not in ('active', 'consumed') then
+    raise exception 'INVENTORY_CONSUME_INVALID_STATE: reservation is % and cannot be consumed against', v_reservation.status;
+  end if;
+
+  -- Reservation-level ceiling, checked entirely from the already-locked
+  -- reservation row and the movement ledger - unchanged, still first.
+  select -coalesce(sum(quantity_delta), 0) into v_already_consumed
+  from public.inventory_movements
+  where related_reservation_id = v_reservation.id;
+
+  if v_already_consumed + p_quantity > v_reservation.quantity then
+    raise exception 'INVENTORY_CONSUME_EXCEEDS_RESERVATION: % already consumed of % reserved, cannot consume % more',
+      v_already_consumed, v_reservation.quantity, p_quantity;
+  end if;
+
+  select * into v_variant
+  from public.inventory_variants
+  where id = v_reservation.inventory_variant_id and tenant_id = p_tenant_id
+  for update;
+  if not found then
+    raise exception 'INVENTORY_CONSUME_VARIANT_NOT_FOUND';
+  end if;
+
+  -- Hard policy gate 1: a reservation may exist against unverified
+  -- stock, but physical consumption must not. Checked with the variant
+  -- row already locked, before any write.
+  if v_variant.balance_verified_at is null then
+    raise exception 'INVENTORY_CONSUME_UNVERIFIED_STOCK: variant % (%) has no verified physical balance - a stocktake must confirm on-hand quantity before it can be consumed',
+      v_variant.internal_sku, v_variant.id;
+  end if;
+
+  -- Hard policy gate 2: a deliberate business-rule rejection, not
+  -- reliance on the on_hand_qty >= 0 CHECK constraint (kept in place
+  -- below as defense-in-depth only, no longer the user-facing check).
+  if p_quantity > v_variant.on_hand_qty then
+    raise exception 'INVENTORY_CONSUME_INSUFFICIENT_STOCK: requested % but only % on hand for variant % (%)',
+      p_quantity, v_variant.on_hand_qty, v_variant.internal_sku, v_variant.id;
+  end if;
+
+  v_before := v_variant.on_hand_qty;
+  v_after := v_before - p_quantity;
+
+  update public.inventory_variants set on_hand_qty = v_after, updated_at = now() where id = v_variant.id;
+
+  insert into public.inventory_movements (
+    tenant_id, inventory_id, inventory_product_id, inventory_variant_id,
+    movement_type, quantity_before, quantity_after, quantity_delta,
+    related_order_id, related_reservation_id, reason, created_by, created_by_name
+  ) values (
+    p_tenant_id, null, v_variant.inventory_product_id, v_variant.id,
+    p_movement_type, v_before, v_after, -p_quantity,
+    v_reservation.order_id, v_reservation.id, p_reason, auth.uid(), v_actor_email
+  )
+  returning * into v_movement;
+
+  v_total_consumed := v_already_consumed + p_quantity;
+  v_remaining := v_reservation.quantity - v_total_consumed;
+  v_new_status := case when v_total_consumed >= v_reservation.quantity then 'consumed' else v_reservation.status end;
+
+  update public.inventory_variant_reservations
+  set status = v_new_status, updated_at = now()
+  where id = v_reservation.id;
+
+  insert into public.opps_activity_events (
+    tenant_id, actor_email, actor_name, event_type, entity_type, entity_id, summary, metadata
+  ) values (
+    p_tenant_id, v_actor_email, v_actor_name, 'inventory_reservation_consumed', 'inventory_variant_reservation', v_reservation.id,
+    format('%s consumed %s x %s from reservation %s via %s', coalesce(v_actor_name, 'Staff'), p_quantity, v_variant.internal_sku, v_reservation.id, p_movement_type),
+    jsonb_build_object(
+      'tenant_id', p_tenant_id, 'order_id', v_reservation.order_id, 'line_id', v_reservation.line_id,
+      'reservation_id', v_reservation.id, 'snapshot_id', v_reservation.order_line_component_snapshot_id,
+      'inventory_variant_id', v_reservation.inventory_variant_id,
+      'requested_quantity', p_quantity, 'reservation_quantity', v_reservation.quantity,
+      'total_consumed', v_total_consumed, 'remaining_quantity', v_remaining, 'resulting_status', v_new_status,
+      'movement_id', v_movement.id, 'movement_type', p_movement_type, 'reason', p_reason, 'actor', auth.uid(),
+      'on_hand_before', v_before, 'on_hand_after', v_after
+    )
+  );
+
+  return jsonb_build_object(
+    'movement', to_jsonb(v_movement),
+    'quantity_consumed', p_quantity,
+    'total_consumed', v_total_consumed,
+    'remaining_quantity', v_remaining,
+    'resulting_status', v_new_status,
+    'on_hand_qty', v_after,
+    'balance_verified_at', v_variant.balance_verified_at
+  );
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.inventory_recalculate_line_reservations(p_tenant_id uuid, p_order_id uuid, p_line_id text)
+ RETURNS SETOF inventory_variant_reservations
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_order public.orders;
+  v_line_qty numeric;
+  v_snapshot public.order_line_component_snapshots;
+  v_reservation public.inventory_variant_reservations;
+  v_variant public.inventory_variants;
+  v_target_qty numeric;
+  v_already_consumed numeric;
+  v_previous_qty numeric;
+  v_actor_email text;
+  v_actor_name text;
+begin
+  if auth.uid() is null or public.has_tenant_permission(p_tenant_id,'inventory.write') is not true then
+    raise exception using errcode='42501', message='INVENTORY_WRITE_PERMISSION_REQUIRED';
+  end if;
+  if not public.is_opps_staff() then
+    raise exception 'INVENTORY_RECALC_FORBIDDEN: staff access required';
+  end if;
+  if not public.can_access_tenant(p_tenant_id) then
+    raise exception 'INVENTORY_RECALC_FORBIDDEN: tenant access denied';
+  end if;
+
+  -- Server-derived actor identity only - never trusts a frontend-supplied
+  -- email/name. Reuses the exact join public.is_opps_staff() already used
+  -- to prove staff access, plus its same active-user filter, so this can
+  -- never disagree with the staff check that already passed above. Since
+  -- that check requires a matching row to exist, this lookup is
+  -- guaranteed to find one - the explicit null guard below is a fail-fast
+  -- backstop, not a normal-path outcome.
+  select u.user_email, u.full_name into v_actor_email, v_actor_name
+  from public.users u
+  where u.auth_user_id = auth.uid() and coalesce(u.is_active, true)
+  order by u.created_at asc
+  limit 1;
+  if v_actor_email is null then
+    raise exception 'INVENTORY_ACTOR_UNRESOLVED: authenticated user does not resolve to a valid OPPS staff identity';
+  end if;
+
+  select * into v_order from public.orders where id = p_order_id and tenant_id = p_tenant_id;
+  if not found then
+    raise exception 'INVENTORY_RECALC_ORDER_NOT_FOUND';
+  end if;
+
+  select coalesce((line.value ->> 'quantity')::numeric, 0) into v_line_qty
+  from jsonb_array_elements(case when jsonb_typeof(coalesce(v_order.products, '[]'::jsonb)) = 'array' then v_order.products else '[]'::jsonb end) line(value)
+  where line.value ->> 'line_id' = p_line_id
+  limit 1;
+  if v_line_qty is null then
+    raise exception 'INVENTORY_RECALC_LINE_NOT_FOUND: line % not found on order', p_line_id;
+  end if;
+
+  for v_snapshot in
+    select * from public.order_line_component_snapshots
+    where order_id = p_order_id and line_id = p_line_id and tenant_id = p_tenant_id and inventory_product_id is not null
+  loop
+    v_target_qty := v_snapshot.quantity_per_unit * v_line_qty;
+
+    for v_reservation in
+      select * from public.inventory_variant_reservations
+      where order_line_component_snapshot_id = v_snapshot.id and status = 'active'
+      for update
+    loop
+      select -coalesce(sum(quantity_delta), 0) into v_already_consumed
+      from public.inventory_movements
+      where related_reservation_id = v_reservation.id;
+
+      if v_target_qty < v_already_consumed then
+        raise exception 'INVENTORY_RECALC_BELOW_CONSUMED: reservation % already has % consumed, cannot reduce target to %',
+          v_reservation.id, v_already_consumed, v_target_qty;
+      end if;
+
+      v_previous_qty := v_reservation.quantity;
+
+      -- Only write a state change (and its event) when the quantity
+      -- actually differs - a no-op recalculation must not log noise.
+      if v_target_qty is distinct from v_previous_qty then
+        update public.inventory_variant_reservations
+        set quantity = v_target_qty, updated_at = now()
+        where id = v_reservation.id
+        returning * into v_reservation;
+
+        select * into v_variant from public.inventory_variants where id = v_reservation.inventory_variant_id;
+
+        insert into public.opps_activity_events (
+          tenant_id, actor_email, actor_name, event_type, entity_type, entity_id, summary, metadata
+        ) values (
+          p_tenant_id, v_actor_email, v_actor_name, 'inventory_reservation_recalculated', 'inventory_variant_reservation', v_reservation.id,
+          format('%s recalculated reservation %s: %s -> %s x %s (order line quantity changed)', coalesce(v_actor_name, 'Staff'), v_reservation.id, v_previous_qty, v_target_qty, coalesce(v_variant.internal_sku, v_reservation.inventory_variant_id::text)),
+          jsonb_build_object(
+            'tenant_id', p_tenant_id, 'order_id', p_order_id, 'line_id', p_line_id,
+            'reservation_id', v_reservation.id, 'snapshot_id', v_snapshot.id,
+            'inventory_variant_id', v_reservation.inventory_variant_id,
+            'previous_quantity', v_previous_qty, 'new_quantity', v_target_qty,
+            'reason', 'order_line_recalculation', 'actor', auth.uid()
+          )
+        );
+      end if;
+
+      return next v_reservation;
+    end loop;
+  end loop;
+
+  return;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.inventory_release_reservation(p_tenant_id uuid, p_reservation_id uuid, p_reason text DEFAULT NULL::text)
+ RETURNS inventory_variant_reservations
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_reservation public.inventory_variant_reservations;
+  v_previous_status text;
+  v_consumed numeric;
+  v_variant public.inventory_variants;
+  v_actor_email text;
+  v_actor_name text;
+begin
+  if auth.uid() is null or public.has_tenant_permission(p_tenant_id,'inventory.write') is not true then
+    raise exception using errcode='42501', message='INVENTORY_WRITE_PERMISSION_REQUIRED';
+  end if;
+  if not public.is_opps_staff() then
+    raise exception 'INVENTORY_RELEASE_FORBIDDEN: staff access required';
+  end if;
+  if not public.can_access_tenant(p_tenant_id) then
+    raise exception 'INVENTORY_RELEASE_FORBIDDEN: tenant access denied';
+  end if;
+
+  -- Server-derived actor identity only - never trusts a frontend-supplied
+  -- email/name. Reuses the exact join public.is_opps_staff() already used
+  -- to prove staff access, plus its same active-user filter, so this can
+  -- never disagree with the staff check that already passed above. Since
+  -- that check requires a matching row to exist, this lookup is
+  -- guaranteed to find one - the explicit null guard below is a fail-fast
+  -- backstop, not a normal-path outcome.
+  select u.user_email, u.full_name into v_actor_email, v_actor_name
+  from public.users u
+  where u.auth_user_id = auth.uid() and coalesce(u.is_active, true)
+  order by u.created_at asc
+  limit 1;
+  if v_actor_email is null then
+    raise exception 'INVENTORY_ACTOR_UNRESOLVED: authenticated user does not resolve to a valid OPPS staff identity';
+  end if;
+
+  select * into v_reservation
+  from public.inventory_variant_reservations
+  where id = p_reservation_id and tenant_id = p_tenant_id
+  for update;
+  if not found then
+    raise exception 'INVENTORY_RELEASE_NOT_FOUND: reservation does not exist for this tenant';
+  end if;
+  v_previous_status := v_reservation.status;
+  if v_previous_status <> 'active' then
+    raise exception 'INVENTORY_RELEASE_NOT_ACTIVE: only an active reservation can be released';
+  end if;
+
+  select coalesce(sum(quantity_delta), 0) into v_consumed
+  from public.inventory_movements
+  where related_reservation_id = v_reservation.id;
+  if v_consumed <> 0 then
+    raise exception 'INVENTORY_RELEASE_ALREADY_CONSUMED: this reservation already has consumption movements; release cannot discard consumed history';
+  end if;
+
+  select * into v_variant from public.inventory_variants where id = v_reservation.inventory_variant_id;
+
+  update public.inventory_variant_reservations
+  set status = 'released', released_reason = p_reason, updated_at = now()
+  where id = p_reservation_id
+  returning * into v_reservation;
+
+  insert into public.opps_activity_events (
+    tenant_id, actor_email, actor_name, event_type, entity_type, entity_id, summary, metadata
+  ) values (
+    p_tenant_id, v_actor_email, v_actor_name, 'inventory_reservation_released', 'inventory_variant_reservation', v_reservation.id,
+    format('%s released reservation of %s x %s%s', coalesce(v_actor_name, 'Staff'), v_reservation.quantity, coalesce(v_variant.internal_sku, v_reservation.inventory_variant_id::text), case when p_reason is not null then ' - ' || p_reason else '' end),
+    jsonb_build_object(
+      'tenant_id', p_tenant_id, 'order_id', v_reservation.order_id, 'line_id', v_reservation.line_id,
+      'reservation_id', v_reservation.id, 'snapshot_id', v_reservation.order_line_component_snapshot_id,
+      'inventory_variant_id', v_reservation.inventory_variant_id, 'quantity', v_reservation.quantity,
+      'previous_status', v_previous_status, 'new_status', 'released', 'released_reason', p_reason, 'actor', auth.uid()
+    )
+  );
+
+  return v_reservation;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.inventory_reserve_variant(p_tenant_id uuid, p_order_id uuid, p_line_id text, p_snapshot_id uuid, p_inventory_variant_id uuid, p_quantity numeric, p_idempotency_key text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_snapshot public.order_line_component_snapshots;
+  v_variant public.inventory_variants;
+  v_existing public.inventory_variant_reservations;
+  v_result public.inventory_variant_reservations;
+  v_order public.orders;
+  v_actor_email text;
+  v_actor_name text;
+  v_avail_on_hand numeric;
+  v_avail_verified_at timestamptz;
+  v_avail_reserved numeric;
+  v_avail_available numeric;
+begin
+  if auth.uid() is null or public.has_tenant_permission(p_tenant_id,'inventory.write') is not true then
+    raise exception using errcode='42501', message='INVENTORY_WRITE_PERMISSION_REQUIRED';
+  end if;
+  if not public.is_opps_staff() then
+    raise exception 'INVENTORY_RESERVE_FORBIDDEN: staff access required';
+  end if;
+  if not public.can_access_tenant(p_tenant_id) then
+    raise exception 'INVENTORY_RESERVE_FORBIDDEN: tenant access denied';
+  end if;
+  if p_quantity is null or p_quantity <= 0 then
+    raise exception 'INVENTORY_RESERVE_INVALID_QUANTITY: quantity must be positive';
+  end if;
+
+  -- Server-derived actor identity only - never trusts a frontend-supplied
+  -- email/name. Reuses the exact join public.is_opps_staff() already used
+  -- to prove staff access, plus its same active-user filter, so this can
+  -- never disagree with the staff check that already passed above. Since
+  -- that check requires a matching row to exist, this lookup is
+  -- guaranteed to find one - the explicit null guard below is a fail-fast
+  -- backstop, not a normal-path outcome.
+  select u.user_email, u.full_name into v_actor_email, v_actor_name
+  from public.users u
+  where u.auth_user_id = auth.uid() and coalesce(u.is_active, true)
+  order by u.created_at asc
+  limit 1;
+  if v_actor_email is null then
+    raise exception 'INVENTORY_ACTOR_UNRESOLVED: authenticated user does not resolve to a valid OPPS staff identity';
+  end if;
+
+  -- Idempotent replay: return the existing reservation - no new row, no
+  -- new activity event. One logical reservation creation = one event.
+  if p_idempotency_key is not null then
+    select * into v_existing
+    from public.inventory_variant_reservations
+    where tenant_id = p_tenant_id and idempotency_key = p_idempotency_key;
+    if found then
+      select on_hand_qty, balance_verified_at, reserved_qty, available_qty
+      into v_avail_on_hand, v_avail_verified_at, v_avail_reserved, v_avail_available
+      from public.inventory_variant_availability_v where inventory_variant_id = v_existing.inventory_variant_id;
+      return jsonb_build_object(
+        'reservation', to_jsonb(v_existing),
+        'stock_unverified', v_avail_verified_at is null,
+        'balance_verified_at', v_avail_verified_at,
+        'on_hand_qty', v_avail_on_hand,
+        'reserved_qty', v_avail_reserved,
+        'available_qty', v_avail_available
+      );
+    end if;
+  end if;
+
+  select * into v_snapshot
+  from public.order_line_component_snapshots
+  where id = p_snapshot_id and order_id = p_order_id and line_id = p_line_id and tenant_id = p_tenant_id;
+  if not found then
+    raise exception 'INVENTORY_RESERVE_SNAPSHOT_MISMATCH: snapshot does not belong to this order/line/tenant';
+  end if;
+  if v_snapshot.inventory_product_id is null then
+    raise exception 'INVENTORY_RESERVE_NOT_INVENTORY_BEARING: this component snapshot has no inventory identity to reserve against';
+  end if;
+
+  select * into v_variant
+  from public.inventory_variants
+  where id = p_inventory_variant_id and tenant_id = p_tenant_id;
+  if not found then
+    raise exception 'INVENTORY_RESERVE_VARIANT_NOT_FOUND: variant does not exist for this tenant';
+  end if;
+  if v_variant.inventory_product_id is distinct from v_snapshot.inventory_product_id then
+    raise exception 'INVENTORY_RESERVE_IDENTITY_MISMATCH: variant does not belong to this component''s inventory product';
+  end if;
+
+  select * into v_order from public.orders where id = p_order_id;
+
+  insert into public.inventory_variant_reservations (
+    tenant_id, order_id, line_id, order_line_component_snapshot_id,
+    inventory_variant_id, quantity, status, idempotency_key, created_by
+  ) values (
+    p_tenant_id, p_order_id, p_line_id, p_snapshot_id,
+    p_inventory_variant_id, p_quantity, 'active', p_idempotency_key, auth.uid()
+  )
+  returning * into v_result;
+
+  -- Same transaction as the state change above, no exception handling -
+  -- if this insert fails (e.g. NOT NULL violation on actor_email), the
+  -- reservation insert above rolls back with it.
+  insert into public.opps_activity_events (
+    tenant_id, actor_email, actor_name, event_type, entity_type, entity_id, summary, metadata
+  ) values (
+    p_tenant_id, v_actor_email, v_actor_name, 'inventory_reservation_created', 'inventory_variant_reservation', v_result.id,
+    format('%s reserved %s x %s for order %s (line %s)', coalesce(v_actor_name, 'Staff'), p_quantity, v_variant.internal_sku, coalesce(v_order.order_number, p_order_id::text), p_line_id),
+    jsonb_build_object(
+      'tenant_id', p_tenant_id, 'order_id', p_order_id, 'line_id', p_line_id,
+      'reservation_id', v_result.id, 'snapshot_id', p_snapshot_id,
+      'inventory_variant_id', p_inventory_variant_id, 'quantity', p_quantity, 'status', 'active',
+      'idempotency_key', p_idempotency_key, 'actor', auth.uid(),
+      'stock_unverified', v_variant.balance_verified_at is null, 'balance_verified_at', v_variant.balance_verified_at
+    )
+  );
+
+  select on_hand_qty, balance_verified_at, reserved_qty, available_qty
+  into v_avail_on_hand, v_avail_verified_at, v_avail_reserved, v_avail_available
+  from public.inventory_variant_availability_v where inventory_variant_id = v_result.inventory_variant_id;
+
+  return jsonb_build_object(
+    'reservation', to_jsonb(v_result),
+    'stock_unverified', v_avail_verified_at is null,
+    'balance_verified_at', v_avail_verified_at,
+    'on_hand_qty', v_avail_on_hand,
+    'reserved_qty', v_avail_reserved,
+    'available_qty', v_avail_available
+  );
+end;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.inventory_consume_reservation(uuid,uuid,numeric,text,text),
+    public.inventory_recalculate_line_reservations(uuid,uuid,text),
+    public.inventory_release_reservation(uuid,uuid,text),
+    public.inventory_reserve_variant(uuid,uuid,text,uuid,uuid,numeric,text)
+FROM anon, PUBLIC;
+
+CREATE OR REPLACE FUNCTION public._shipping_staff_tenant(p_tenant_id uuid)
+RETURNS uuid LANGUAGE plpgsql STABLE SECURITY INVOKER
+SET search_path TO 'pg_catalog', 'public' AS $function$
+DECLARE v_tenant uuid := coalesce(p_tenant_id,public._joint_x_tenant_id());
+BEGIN
+    IF auth.uid() IS NULL OR v_tenant IS NULL OR public.is_opps_staff() IS NOT TRUE THEN
+        RAISE EXCEPTION USING errcode='42501',message='SHIPPING_TENANT_ACCESS_DENIED';
+    END IF;
+    IF NOT (public.can_access_tenant(v_tenant) IS TRUE OR public.is_app_admin() IS TRUE) THEN
+        RAISE EXCEPTION USING errcode='42501',message='SHIPPING_TENANT_ACCESS_DENIED';
+    END IF;
+    RETURN v_tenant;
+END;
+$function$;
+CREATE POLICY rc1_shipping_staff_read ON public.shipping_methods
+AS RESTRICTIVE FOR SELECT TO authenticated USING (
+    auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE
+    AND public.can_access_tenant(tenant_id) IS TRUE
+);
+
+
+-- RC1B: invoice conflict authority.
+-- Proposed authority: authenticated OPPS staff with tenant access plus both
+-- finance.read and orders.read. No inventory balances or reservation quantities.
+CREATE FUNCTION public.get_invoice_order_production_conflicts(p_order_id uuid, p_line_ids text[])
+RETURNS text[] LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+AS $fn$
+DECLARE v_tenant uuid; v_result text[];
+BEGIN
+ IF auth.uid() IS NULL OR public.is_opps_staff() IS NOT TRUE THEN
+  RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='PRODUCTION_CONFLICT_ACCESS_DENIED';
+ END IF;
+ SELECT o.tenant_id INTO v_tenant FROM public.orders o WHERE o.id=p_order_id;
+ IF v_tenant IS NULL OR public.can_access_tenant(v_tenant) IS NOT TRUE
+ OR public.has_tenant_permission(v_tenant,'finance.read') IS NOT TRUE
+ OR public.has_tenant_permission(v_tenant,'orders.read') IS NOT TRUE THEN
+  RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='PRODUCTION_CONFLICT_ACCESS_DENIED';
+ END IF;
+ IF p_line_ids IS NULL OR cardinality(p_line_ids)>1000 OR array_position(p_line_ids,NULL::text) IS NOT NULL THEN
+  RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='INVALID_PRODUCTION_CONFLICT_LINES';
+ END IF;
+ -- Order ID is resolved and authorized above. Any inconsistent linked record
+ -- is treated conservatively as a conflict; only the input line IDs are returned.
+ SELECT COALESCE(array_agg(x.line_id ORDER BY x.line_id),ARRAY[]::text[]) INTO v_result
+ FROM (
+  SELECT s.line_id FROM public.order_line_component_snapshots s
+   WHERE s.order_id=p_order_id AND s.line_id=ANY(p_line_ids)
+  UNION
+  SELECT r.line_id FROM public.inventory_variant_reservations r
+   WHERE r.order_id=p_order_id AND r.line_id=ANY(p_line_ids) AND r.status='active'
+  UNION
+  SELECT t.line_id FROM public.order_line_production_tracking t
+   WHERE t.order_id=p_order_id AND t.line_id=ANY(p_line_ids)
+ ) x;
+ RETURN v_result;
+END;
+$fn$;
+ALTER FUNCTION public.get_invoice_order_production_conflicts(uuid,text[]) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_invoice_order_production_conflicts(uuid,text[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_invoice_order_production_conflicts(uuid,text[]) TO authenticated;
+
+
+-- RC1C: commercial and inventory write containment.
+CREATE OR REPLACE FUNCTION public.apply_invoice_order_sync(p_order_id uuid, p_invoice_id uuid, p_products jsonb, p_line_pairings jsonb DEFAULT '[]'::jsonb, p_activity_metadata jsonb DEFAULT '{}'::jsonb, p_apply_shipping_fee boolean DEFAULT NULL::boolean, p_shipping_fee numeric DEFAULT NULL::numeric)
+ RETURNS orders
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_order public.orders%rowtype;
+  v_order_before public.orders%rowtype;
+  v_invoice public.opps_invoices%rowtype;
+  v_pairing jsonb;
+  v_invoice_item_id uuid;
+  v_new_line_id text;
+  v_actor text;
+begin
+  if auth.uid() is null or public.is_opps_staff() is not true then
+    raise exception using errcode = '42501', message = 'STAFF_ACCESS_REQUIRED';
+  end if;
+
+  if jsonb_typeof(p_products) is distinct from 'array' then
+    raise exception using errcode = 'P0001', message = 'INVALID_PRODUCTS_PAYLOAD';
+  end if;
+
+  select * into v_order from public.orders where id = p_order_id for update;
+  if v_order.id is null then
+    raise exception using errcode = 'P0001', message = 'ORDER_NOT_FOUND';
+  end if;
+  if public.can_access_tenant(v_order.tenant_id) is not true then
+    raise exception using errcode = '42501', message = 'TENANT_ACCESS_DENIED';
+  end if;
+
+  if public.has_tenant_permission(v_order.tenant_id,'orders.write') is not true
+     or public.has_tenant_permission(v_order.tenant_id,'finance.write') is not true then
+    raise exception using errcode='42501', message='INVOICE_ORDER_WRITE_PERMISSION_REQUIRED';
+  end if;
+  select * into v_invoice from public.opps_invoices where id = p_invoice_id for update;
+  if v_invoice.id is null then
+    raise exception using errcode = 'P0001', message = 'INVOICE_NOT_FOUND';
+  end if;
+  if public.can_access_tenant(v_invoice.tenant_id) is not true then
+    raise exception using errcode = '42501', message = 'TENANT_ACCESS_DENIED';
+  end if;
+
+  if v_invoice.tenant_id is distinct from v_order.tenant_id then
+    raise exception using errcode = 'P0001', message = 'TENANT_MISMATCH';
+  end if;
+
+  -- The invoice must actually be the one linked to this order - a valid
+  -- invoice id and a valid order id are not, on their own, permission to
+  -- sync one into the other.
+  if v_invoice.source_order_id is distinct from p_order_id then
+    raise exception using errcode = 'P0001', message = 'INVOICE_NOT_LINKED_TO_ORDER';
+  end if;
+
+  if v_invoice.status = 'paid' then
+    raise exception using errcode = 'P0001', message = 'PAID_INVOICE_SYNC_BLOCKED';
+  end if;
+  if v_invoice.status = 'void' then
+    raise exception using errcode = 'P0001', message = 'VOID_INVOICE_SYNC_BLOCKED';
+  end if;
+
+  -- Mirrors isOrderProductsLocked() exactly (orderToInvoiceItems.js) -
+  -- an invoice-originated line never bypasses the order correction lock,
+  -- regardless of what the client believes the lock state to be.
+  if (v_order.status is not null and v_order.status <> 'confirmed') or v_order.products_locked_at is not null then
+    raise exception using errcode = 'P0001', message = 'ORDER_PRODUCTS_LOCKED';
+  end if;
+
+  -- Conservative containment: never remove or change the quantity/identity
+  -- of an existing production-bearing line through the commercial sync.
+  -- Price-only corrections remain available; intentional production changes
+  -- need a separately reviewed workflow.
+  if exists (
+    select 1 from jsonb_array_elements(coalesce(v_order.products,'[]'::jsonb)) old_line
+    where (exists(select 1 from public.order_line_component_snapshots s where s.order_id=p_order_id and s.line_id=old_line->>'line_id')
+        or exists(select 1 from public.inventory_variant_reservations r where r.order_id=p_order_id and r.line_id=old_line->>'line_id')
+        or exists(select 1 from public.order_line_production_tracking t where t.order_id=p_order_id and t.line_id=old_line->>'line_id'))
+      and not exists (select 1 from jsonb_array_elements(p_products) new_line
+        where new_line->>'line_id'=old_line->>'line_id'
+          and new_line->'quantity' is not distinct from old_line->'quantity'
+          and new_line->>'inventory_item_id' is not distinct from old_line->>'inventory_item_id'
+          and new_line->>'catalog_item_id' is not distinct from old_line->>'catalog_item_id'
+          and new_line->>'client_product_id' is not distinct from old_line->>'client_product_id'
+          and new_line->>'size' is not distinct from old_line->>'size'
+          and new_line->>'color' is not distinct from old_line->>'color'
+          and new_line->>'colour' is not distinct from old_line->>'colour'
+          and new_line->>'production_scope' is not distinct from old_line->>'production_scope'
+          and new_line->>'line_role' is not distinct from old_line->>'line_role')
+  ) then
+    raise exception using errcode='P0001', message='INVOICE_ORDER_PRODUCTION_CONFLICT_REVIEW_REQUIRED';
+  end if;
+  v_order_before := v_order;
+
+  update public.orders
+  set products = p_products,
+      apply_shipping_fee = coalesce(p_apply_shipping_fee, apply_shipping_fee),
+      shipping_fee = coalesce(p_shipping_fee, shipping_fee),
+      updated_at = now()
+  where id = p_order_id
+  returning * into v_order;
+
+  for v_pairing in select * from jsonb_array_elements(coalesce(p_line_pairings, '[]'::jsonb))
+  loop
+    v_invoice_item_id := nullif(v_pairing ->> 'invoiceItemId', '')::uuid;
+    v_new_line_id := nullif(btrim(coalesce(v_pairing ->> 'newLineId', '')), '');
+
+    if v_invoice_item_id is null or v_new_line_id is null then
+      continue;
+    end if;
+
+    -- Scoped to invoice_id + tenant_id, not just id, so a stale or
+    -- malicious pairing can never write source_order_item_id onto an
+    -- invoice item belonging to a different invoice or tenant.
+    --
+    -- source_order_item_id is uuid, not text (confirmed live via
+    -- disposable rollback verification - a plain v_new_line_id
+    -- assignment fails with "column is of type uuid but expression is
+    -- of type text"). Every line_id ever reaching this point is already
+    -- a well-formed UUID string - the enforce_order_product_line_identity
+    -- trigger on orders.products rejects anything else - so this cast
+    -- can never fail in practice, only make explicit what was
+    -- previously an implicit, incorrect assumption.
+    if not exists (select 1 from jsonb_array_elements(v_order.products) x where x->>'line_id'=v_new_line_id) then
+      raise exception using errcode='22023', message='INVOICE_ORDER_PAIRING_TARGET_INVALID';
+    end if;
+    update public.opps_invoice_items
+    set source_order_item_id = v_new_line_id::uuid
+    where id = v_invoice_item_id
+      and invoice_id = p_invoice_id
+      and tenant_id = v_order.tenant_id;
+  end loop;
+
+  -- auth.email() reads only the JWT's email claim, which is not
+  -- guaranteed present on every session shape (confirmed via disposable
+  -- verification: a session authenticated only via sub/role, with no
+  -- email claim, left auth.email() null and broke the NOT NULL
+  -- actor_email column below). Falls back to the same public.users
+  -- lookup is_opps_staff() itself already relies on to identify the
+  -- caller - a genuine OPPS staff member who just passed that check is
+  -- guaranteed to have a row there.
+  v_actor := coalesce(auth.email(), (select u.user_email from public.users u where u.auth_user_id = auth.uid()));
+
+  insert into public.opps_activity_events (
+    tenant_id, actor_email, actor_name, event_type, entity_type, entity_id, summary, metadata
+  ) values (
+    v_order.tenant_id, v_actor, v_actor, 'order_synced_from_invoice', 'order', p_order_id,
+    'Synced from invoice ' || coalesce(v_invoice.invoice_number, v_invoice.id::text),
+    coalesce(p_activity_metadata, '{}'::jsonb) || jsonb_build_object('invoice_id', p_invoice_id)
+  );
+
+  if p_apply_shipping_fee is not null and (
+    v_order.apply_shipping_fee is distinct from v_order_before.apply_shipping_fee
+    or v_order.shipping_fee is distinct from v_order_before.shipping_fee
+  ) then
+    insert into public.opps_activity_events (
+      tenant_id, actor_email, actor_name, event_type, entity_type, entity_id, summary, metadata
+    ) values (
+      v_order.tenant_id, v_actor, v_actor, 'order_shipping_charge_changed', 'order', p_order_id,
+      format('Shipping changed via invoice sync: R%s -> R%s',
+        coalesce(v_order_before.shipping_fee, 0), coalesce(v_order.shipping_fee, 0)),
+      jsonb_build_object(
+        'invoice_id', p_invoice_id,
+        'before', jsonb_build_object('apply_shipping_fee', v_order_before.apply_shipping_fee, 'shipping_fee', v_order_before.shipping_fee),
+        'after', jsonb_build_object('apply_shipping_fee', v_order.apply_shipping_fee, 'shipping_fee', v_order.shipping_fee)
+      )
+    );
+  end if;
+
+  return v_order;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.duplicate_order_line_with_snapshots(p_order_id uuid, p_source_line_id text, p_new_line_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_actor_uid uuid;
+  v_actor_email text;
+  v_actor_name text;
+  v_order public.orders;
+  v_products jsonb;
+  v_source_line jsonb;
+  v_source_line_count integer;
+  v_target_line jsonb;
+  v_target_line_count integer;
+  v_new_line jsonb;
+  v_cloned_count integer;
+  v_event_id uuid;
+begin
+  -- ── 1. Resolve actor ────────────────────────────────────────────────
+  v_actor_uid := auth.uid();
+  if v_actor_uid is null or public.is_opps_staff() is not true then
+    raise exception using errcode='42501', message='ORDER_LINE_DUPLICATION_ACCESS_DENIED';
+  end if;
+  -- Authorize before looking up an actor or disclosing order details.
+  if not exists (select 1 from public.orders o where o.id=p_order_id
+      and public.can_access_tenant(o.tenant_id) is true
+      and public.has_tenant_permission(o.tenant_id,'orders.write') is true) then
+    raise exception using errcode='42501', message='ORDER_LINE_DUPLICATION_ACCESS_DENIED';
+  end if;
+  select u.user_email, u.full_name into v_actor_email, v_actor_name
+  from public.users u
+  where u.auth_user_id = v_actor_uid and coalesce(u.is_active, true)
+  order by u.created_at asc
+  limit 1;
+  if v_actor_email is null then
+    raise exception 'ORDER_LINE_DUPLICATION_ACTOR_UNRESOLVED: authenticated user does not resolve to a valid OPPS staff identity';
+  end if;
+
+  -- ── 2. Validate required ids ─────────────────────────────────────────
+  if p_source_line_id is null or btrim(p_source_line_id) = '' then
+    raise exception 'ORDER_LINE_DUPLICATION_SOURCE_REQUIRED: p_source_line_id is required';
+  end if;
+  if p_new_line_id is null or btrim(p_new_line_id) = '' then
+    raise exception 'ORDER_LINE_DUPLICATION_TARGET_REQUIRED: p_new_line_id is required';
+  end if;
+  if p_source_line_id = p_new_line_id then
+    raise exception 'ORDER_LINE_DUPLICATION_SOURCE_EQUALS_TARGET: source and target line ids must differ';
+  end if;
+
+  -- ── 3. Lock the order on its first/only authoritative read - the
+  -- order row IS the source, so there is no unlocked-then-relocked gap ─
+  select * into v_order from public.orders where id = p_order_id for update;
+  if not found then
+    raise exception 'ORDER_LINE_DUPLICATION_ORDER_NOT_FOUND: order % does not exist', p_order_id;
+  end if;
+
+  -- ── 4. Authorize ─────────────────────────────────────────────────────
+  if public.is_opps_staff() is not true
+     or public.can_access_tenant(v_order.tenant_id) is not true
+     or public.has_tenant_permission(v_order.tenant_id,'orders.write') is not true then
+    raise exception using errcode='42501', message='ORDER_LINE_DUPLICATION_ACCESS_DENIED';
+  end if;
+  if (v_order.status is not null and v_order.status <> 'confirmed') or v_order.products_locked_at is not null then
+    raise exception using errcode='P0001', message='ORDER_PRODUCTS_LOCKED';
+  end if;
+
+  -- ── 5. Advisory lock, namespaced by order + target line id ──────────
+  perform pg_advisory_xact_lock(hashtextextended('duplicate_order_line:' || p_order_id::text || ':' || p_new_line_id, 0));
+
+  v_products := coalesce(v_order.products, '[]'::jsonb);
+
+  -- ── 6. Exactly one source line must exist ────────────────────────────
+  select count(*) into v_source_line_count
+  from jsonb_array_elements(v_products) elem
+  where elem->>'line_id' = p_source_line_id;
+  if v_source_line_count = 0 then
+    raise exception 'ORDER_LINE_DUPLICATION_SOURCE_NOT_FOUND: source line % does not exist on this order', p_source_line_id;
+  elsif v_source_line_count > 1 then
+    raise exception 'ORDER_LINE_DUPLICATION_SOURCE_AMBIGUOUS: source line % appears more than once on this order', p_source_line_id;
+  end if;
+
+  select elem into v_source_line
+  from jsonb_array_elements(v_products) elem
+  where elem->>'line_id' = p_source_line_id
+  limit 1;
+
+  -- ── 7. Idempotent replay / conflict check via provenance, not
+  -- existence alone - a reused target id against a different source
+  -- raises an explicit conflict rather than being silently accepted ───
+  select count(*) into v_target_line_count
+  from jsonb_array_elements(v_products) elem
+  where elem->>'line_id' = p_new_line_id;
+
+  if v_target_line_count > 0 then
+    select elem into v_target_line
+    from jsonb_array_elements(v_products) elem
+    where elem->>'line_id' = p_new_line_id
+    limit 1;
+
+    if (v_target_line->>'duplicated_from_line_id') is not distinct from p_source_line_id then
+      select count(*) into v_cloned_count
+      from public.order_line_component_snapshots
+      where order_id = p_order_id and tenant_id=v_order.tenant_id and line_id = p_new_line_id and is_current;
+      return jsonb_build_object(
+        'ok', true, 'replayed', true,
+        'new_line_id', p_new_line_id,
+        'cloned_component_count', v_cloned_count
+      );
+    else
+      raise exception 'ORDER_LINE_DUPLICATION_IDEMPOTENCY_CONFLICT: target line id already exists with different provenance';
+    end if;
+  end if;
+
+  -- ── 8. Genuine duplication - commercial line append + snapshot clone
+  -- in the same transaction, atomic by construction ────────────────────
+  v_new_line := v_source_line || jsonb_build_object('line_id', p_new_line_id, 'duplicated_from_line_id', p_source_line_id);
+
+  update public.orders
+  set products = v_products || jsonb_build_array(v_new_line), updated_at = now()
+  where id = p_order_id;
+
+  insert into public.order_line_component_snapshots (
+    id, tenant_id, order_id, line_id, client_product_id, source_product_component_id,
+    component_type, label, production_method, placement, production_colour, specification,
+    production_instructions, sell_price, billing_mode, quantity_per_unit, sort_order,
+    inventory_product_id, resolved_inventory_variant_id, artwork_revision_ids, notes,
+    created_by, snapshot_taken_at, created_at,
+    is_current, revision, superseded_by, component_revision_key, price_label, breakdown_role
+  )
+  select
+    gen_random_uuid(), tenant_id, order_id, p_new_line_id, client_product_id, source_product_component_id,
+    component_type, label, production_method, placement, production_colour, specification,
+    production_instructions, sell_price, billing_mode, quantity_per_unit, sort_order,
+    inventory_product_id, resolved_inventory_variant_id, artwork_revision_ids, notes,
+    v_actor_uid, now(), now(),
+    true, 1, null, gen_random_uuid(), price_label, breakdown_role
+  from public.order_line_component_snapshots
+  where order_id = p_order_id and tenant_id=v_order.tenant_id and line_id = p_source_line_id and is_current
+  for update;
+
+  get diagnostics v_cloned_count = row_count;
+
+  -- Deliberately never touches order_line_production_tracking,
+  -- inventory_variant_reservations, or any movement/completion-history
+  -- table - a duplicate line starts fresh/unstarted by construction.
+
+  insert into public.opps_activity_events (
+    tenant_id, actor_email, actor_name, event_type, entity_type, entity_id, summary, metadata
+  ) values (
+    v_order.tenant_id, v_actor_email, v_actor_name, 'line_duplicated', 'orders', p_order_id,
+    format('%s duplicated order line "%s" as "%s" (%s component(s))', coalesce(v_actor_name, 'Staff'), p_source_line_id, p_new_line_id, v_cloned_count),
+    jsonb_build_object(
+      'source_line_id', p_source_line_id,
+      'new_line_id', p_new_line_id,
+      'cloned_component_count', v_cloned_count
+    )
+  )
+  returning id into v_event_id;
+
+  return jsonb_build_object(
+    'ok', true, 'replayed', false,
+    'new_line_id', p_new_line_id,
+    'cloned_component_count', v_cloned_count,
+    'activity_event_id', v_event_id
+  );
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.sync_order_inventory_movements()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_item_id uuid;
+  v_all_item_ids uuid[];
+  v_target_qty numeric;
+  v_existing_qty numeric;
+  v_diff numeric;
+  v_before numeric;
+  v_after numeric;
+  v_order_id uuid;
+  v_tenant_id uuid;
+  v_order_number text;
+  v_reviewer_email text;
+begin
+  v_order_id := coalesce(NEW.id, OLD.id);
+  v_tenant_id := coalesce(NEW.tenant_id, OLD.tenant_id);
+  v_order_number := coalesce(NEW.order_number, OLD.order_number, v_order_id::text);
+  v_reviewer_email := auth.jwt() ->> 'email';
+
+  -- Union of every inventory_item_id referenced by the old and new line
+  -- sets, so an item removed from the order (or the order deleted) still
+  -- gets any prior deduction reversed.
+  select array_agg(distinct x) into v_all_item_ids
+  from (
+    select (line.value->>'inventory_item_id')::uuid as x
+    from jsonb_array_elements(
+      case when TG_OP = 'DELETE' or jsonb_typeof(coalesce(NEW.products, '[]'::jsonb)) <> 'array'
+           then '[]'::jsonb else NEW.products end
+    ) line(value)
+    where line.value->>'inventory_item_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    union
+    select (line.value->>'inventory_item_id')::uuid
+    from jsonb_array_elements(
+      case when TG_OP = 'INSERT' or jsonb_typeof(coalesce(OLD.products, '[]'::jsonb)) <> 'array'
+           then '[]'::jsonb else OLD.products end
+    ) line(value)
+    where line.value->>'inventory_item_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  ) items;
+
+  if v_all_item_ids is null then
+    return coalesce(NEW, OLD);
+  end if;
+
+  if TG_OP='UPDATE' and NEW.tenant_id is distinct from OLD.tenant_id then
+    raise exception using errcode='42501', message='ORDER_INVENTORY_TENANT_CHANGE_DENIED';
+  end if;
+  foreach v_item_id in array v_all_item_ids loop
+    -- Check all referenced items and lock the local stock row before reading
+    -- the movement ledger. Missing rows preserve legacy skip behavior.
+    if exists (select 1 from public.inventory i where i.id=v_item_id and i.tenant_id is distinct from v_tenant_id) then
+      raise exception using errcode='42501', message='ORDER_INVENTORY_TENANT_MISMATCH';
+    end if;
+    select current_stock into v_before from public.inventory where id=v_item_id and tenant_id=v_tenant_id for update;
+    if not found or v_before is null then continue; end if;
+    if TG_OP = 'DELETE' or NEW.status is distinct from 'delivered' or coalesce(NEW.is_archived, false) then
+      v_target_qty := 0;
+    else
+      select coalesce(sum(-(line.value->>'quantity')::numeric), 0) into v_target_qty
+      from jsonb_array_elements(
+        case when jsonb_typeof(coalesce(NEW.products, '[]'::jsonb)) <> 'array'
+             then '[]'::jsonb else NEW.products end
+      ) line(value)
+      where line.value->>'inventory_item_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        and (line.value->>'inventory_item_id')::uuid = v_item_id;
+    end if;
+
+    select coalesce(sum(quantity_delta), 0) into v_existing_qty
+    from public.inventory_movements
+    where related_order_id = v_order_id
+      and tenant_id = v_tenant_id
+      and inventory_id = v_item_id
+      and movement_type = 'order_pick';
+
+    v_diff := v_target_qty - v_existing_qty;
+    if v_diff <> 0 then
+      v_after := v_before + v_diff;
+
+      update public.inventory set current_stock = v_after where id = v_item_id and tenant_id=v_tenant_id;
+
+      insert into public.inventory_movements (
+        tenant_id, inventory_id, movement_type,
+        quantity_before, quantity_after, quantity_delta,
+        related_order_id, created_by, created_by_name, reason
+      ) values (
+        v_tenant_id, v_item_id, 'order_pick',
+        v_before, v_after, v_diff,
+        v_order_id, auth.uid(), v_reviewer_email,
+        'Order ' || v_order_number || ' — status: ' || coalesce(NEW.status, 'deleted')
+      );
+    end if;
+  end loop;
+
+  return coalesce(NEW, OLD);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_get_brands_stock_preparation(p_request_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare r brands_private.manufacturing_requests; q public.opps_quotes; o public.orders; t uuid; b brands_private.manufacturing_quote_config_bindings; m brands_private.manufacturing_variant_maps; c brands_private.manufacturing_configurations; vm jsonb; prep jsonb; req jsonb; rows jsonb:='[]'; e jsonb; v public.inventory_variants; av record; need numeric; own numeric; free numeric; missing numeric; state text; candidates jsonb; blockers text[]:='{}'; pos int:=0; order_lines jsonb;
+begin
+ vm:=public.admin_get_brands_inventory_mapping(p_request_id);
+ -- Also enforce finance/tenant authorization; no inventory data is returned to customers.
+ perform public.admin_get_brands_order_payment_projection(p_request_id);
+ select mr.* into r from brands_private.manufacturing_requests mr join public.clients cl on cl.id=mr.client_id join public.tenants jt on jt.id=cl.tenant_id and jt.slug='joint-x' and jt.status='active' where mr.id=p_request_id and public.can_access_tenant(jt.id);
+ if not found then raise exception 'Request unavailable' using errcode='42501';end if;
+ select tenant_id into t from public.clients where id=r.client_id;
+ if auth.uid() is null or public.is_opps_staff() is not true or public.can_access_tenant(t) is not true or public.has_tenant_permission(t,'inventory.read') is not true then
+   raise exception using errcode='42501', message='BRANDS_STOCK_READ_PERMISSION_REQUIRED';
+ end if;
+ select oq.* into q from brands_private.manufacturing_quote_links l join public.opps_quotes oq on oq.id=l.quote_id and oq.tenant_id=t and oq.customer_id=r.client_id where l.request_id=r.id;
+ select * into b from brands_private.manufacturing_quote_config_bindings where request_id=r.id;
+ select * into c from brands_private.manufacturing_configurations where request_id=r.id and revision=b.configuration_revision;
+ select * into m from brands_private.manufacturing_variant_maps where request_id=r.id and configuration_revision=b.configuration_revision and mapping_revision=b.mapping_revision;
+ if r.source_kind is distinct from 'catalogue' or c.scope is distinct from 'blank_only' or r.snapshot->'manufacturing'->'printIds' is distinct from '[]'::jsonb or r.snapshot->'manufacturing'->'addonIds' is distinct from '[]'::jsonb or r.snapshot->'request_selection'->'print_ids' is distinct from '[]'::jsonb or r.snapshot->'request_selection'->'addon_ids' is distinct from '[]'::jsonb or not exists(select 1 from public.xlab_products where id=r.source_ref and is_active and show_in_xlab_shop and updated_at=(r.snapshot->'request_selection'->>'source_updated_at')::timestamptz) then blockers:=array_append(blockers,'BLANK_CATALOGUE_SCOPE_REQUIRED');end if;
+ if q.id is null or q.status not in ('accepted','converted') or q.accepted_revision_id is null or q.accepted_revision_id is distinct from b.quote_revision_id or q.current_revision_id is distinct from b.quote_revision_id or q.published_revision_id is distinct from b.quote_revision_id then blockers:=array_append(blockers,'ACCEPTED_BINDING_REQUIRED');end if;
+ if m.request_id is null or vm->>'mapping_current' is distinct from 'true' or c.revision is distinct from (vm->>'configuration_revision')::integer or m.mapping_revision is distinct from (vm->>'mapping_revision')::integer then blockers:=array_append(blockers,'MAPPING_MISSING_OR_STALE');end if;
+ if cardinality(blockers)=0 then
+ req:=m.mapping;
+ if q.converted_order_id is not null then
+ select z.* into o from public.orders z join public.opps_invoices i on i.id=z.source_invoice_id and i.source_order_id=z.id and i.source_quote_id=q.id and i.tenant_id=t and i.customer_id=r.client_id where z.id=q.converted_order_id and z.source_quote_id=q.id and z.client_id=r.client_id and z.tenant_id=t and q.converted_invoice_id=i.id and z.status='confirmed' and not coalesce(z.is_archived,false);
+ if o.id is null or jsonb_typeof(o.products) is distinct from 'array' then blockers:=array_append(blockers,'ORDER_RELATION_REVIEW');
+ else
+ -- Exactly one current blank component per product line. No unbound, extra or ambiguous components.
+ if jsonb_array_length(o.products)<>jsonb_array_length(req) or (select count(*) from public.order_line_component_snapshots s where s.order_id=o.id and s.is_current)<>jsonb_array_length(req) or exists(select 1 from jsonb_array_elements(o.products) x where x->>'line_role' is distinct from 'product' or x->>'production_scope' is distinct from 'blank_only' or not exists(select 1 from public.order_line_component_snapshots s join public.inventory_variants iv on iv.id=s.resolved_inventory_variant_id and iv.tenant_id=t and iv.inventory_product_id=s.inventory_product_id where s.order_id=o.id and s.tenant_id=t and s.line_id=x->>'line_id' and s.is_current and s.component_type='blank_garment' and s.quantity_per_unit=1 and cardinality(s.artwork_revision_ids)=0 and exists(select 1 from jsonb_array_elements(req) a where a->>'variant_id'=iv.id::text and a->>'quantity'=x->>'quantity' and a->>'size'=x->>'size' and a->>'colour'=x->>'colour'))) or exists(select 1 from jsonb_array_elements(req) a where (select count(*) from public.order_line_component_snapshots s where s.order_id=o.id and s.is_current and s.resolved_inventory_variant_id=(a->>'variant_id')::uuid)<>1) then blockers:=array_append(blockers,'ORDER_SNAPSHOT_REVIEW');end if;
+ end if;
+ elsif q.status='converted' or exists(select 1 from public.orders z where z.source_quote_id=q.id or z.source_invoice_id=q.converted_invoice_id) then blockers:=array_append(blockers,'ORDER_RELATION_REVIEW');
+ end if;
+ end if;
+ if cardinality(blockers)=0 then
+ for e in select value from jsonb_array_elements(req) loop
+ need:=(e->>'quantity')::numeric;
+ select * into v from public.inventory_variants where id=(e->>'variant_id')::uuid and tenant_id=t and inventory_product_id=m.inventory_product_id and is_active;
+ if not found then blockers:=array_append(blockers,'VARIANT_UNAVAILABLE');continue;end if;
+ select * into av from public.inventory_variant_availability_v where inventory_variant_id=v.id and tenant_id=t;
+ -- This pre-production planner cannot safely infer completed demand.
+ if exists(select 1 from public.inventory_reservation_outstanding_v where order_id=o.id and tenant_id=t and inventory_variant_id=v.id and consumed_qty>0) then
+   blockers:=array_append(blockers,'STOCK_CONSUMPTION_REVIEW_REQUIRED');continue;
+ end if;
+ select coalesce(sum(outstanding_qty),0) into own from public.inventory_reservation_outstanding_v where order_id=o.id and tenant_id=t and inventory_variant_id=v.id and status='active';
+ free:=null;missing:=null;state:='stock_unverified';candidates:='[]';
+ if av.balance_verified_at is not null and av.balance_verified_at<=now() and av.balance_verified_at>=now()-interval '24 hours' and av.on_hand_qty>=0 and av.on_hand_qty=trunc(av.on_hand_qty) and av.reserved_qty=trunc(av.reserved_qty) and av.available_qty>=0 and own<=need and not exists(select 1 from public.inventory_variant_reservations where inventory_variant_id=v.id and status='active' and tenant_id is distinct from t) and not exists(select 1 from public.inventory_variant_reservations rr where rr.order_id=o.id and rr.inventory_variant_id=v.id and rr.status='active' and not exists(select 1 from public.order_line_component_snapshots s where s.id=rr.order_line_component_snapshot_id and s.order_id=o.id and s.tenant_id=t and s.line_id=rr.line_id and s.is_current and s.resolved_inventory_variant_id=v.id)) then
+ free:=av.available_qty;missing:=greatest(need-own-free,0);
+ state:=case when missing>0 then 'purchase_review' when own=need then 'reserved' else 'stock_available' end;
+ elsif av.balance_verified_at is not null and av.balance_verified_at<now()-interval '24 hours' then state:='stock_count_stale';
+ end if;
+ if state='purchase_review' then
+ select coalesce(jsonb_agg(to_jsonb(z) order by z.supplier_name,z.supplier_sku),'[]') into candidates from (
+ select distinct sv.id supplier_variant_id,sp.supplier_id,coalesce(to_jsonb(s)->>'name',to_jsonb(s)->>'vendor') supplier_name,sv.supplier_sku,sv.unit_cost,sv.currency_code,sp.lead_time_days
+ from public.inventory_supplier_variants sv join public.inventory_supplier_products sp on sp.id=sv.inventory_supplier_product_id and sp.tenant_id=sv.tenant_id join public.suppliers s on s.id=sp.supplier_id and s.tenant_id=sp.tenant_id
+ where sv.inventory_variant_id=v.id and sv.tenant_id=t and sv.is_active and sp.inventory_product_id=v.inventory_product_id and sp.is_active and sp.compatibility_status='exact' and sp.approved_at is not null and sp.approved_by is not null and sv.currency_code='ZAR' order by supplier_name,sv.supplier_sku limit 20) z;
+ end if;
+ rows:=rows||jsonb_build_array(jsonb_build_object('variant_id',v.id,'sku',v.internal_sku,'size',e->>'size','colour',e->>'colour','required_qty',need,'own_reserved_qty',own,'recorded_on_hand',av.on_hand_qty,'recorded_reserved_qty',av.reserved_qty,'balance_verified_at',av.balance_verified_at,'available_qty',free,'shortage_qty',missing,'status',state,'supplier_candidates',candidates));
+ end loop;
+ end if;
+ return jsonb_build_object('request_id',r.id,'order_id',o.id,'rows',rows,'blockers',to_jsonb(blockers),'verified_stock_coverage',cardinality(blockers)=0 and jsonb_array_length(rows)>0 and not exists(select 1 from jsonb_array_elements(rows) x where x->>'status' not in ('stock_available','reserved')),'all_reserved',o.id is not null and cardinality(blockers)=0 and jsonb_array_length(rows)>0 and not exists(select 1 from jsonb_array_elements(rows) x where x->>'status'<>'reserved'),'balance_max_age_hours',24,'purchase_created',false,'reservation_created',false,'release_enabled',false);
+end $function$;
+
+
+CREATE OR REPLACE FUNCTION public.inventory_reserve_variant(p_tenant_id uuid, p_order_id uuid, p_line_id text, p_snapshot_id uuid, p_inventory_variant_id uuid, p_quantity numeric, p_idempotency_key text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_snapshot public.order_line_component_snapshots;
+  v_variant public.inventory_variants;
+  v_existing public.inventory_variant_reservations;
+  v_result public.inventory_variant_reservations;
+  v_order public.orders;
+  v_actor_email text;
+  v_actor_name text;
+  v_avail_on_hand numeric;
+  v_avail_verified_at timestamptz;
+  v_avail_reserved numeric;
+  v_avail_available numeric;
+begin
+  if auth.uid() is null or public.has_tenant_permission(p_tenant_id,'inventory.write') is not true then
+    raise exception using errcode='42501', message='INVENTORY_WRITE_PERMISSION_REQUIRED';
+  end if;
+  if not public.is_opps_staff() then
+    raise exception 'INVENTORY_RESERVE_FORBIDDEN: staff access required';
+  end if;
+  if not public.can_access_tenant(p_tenant_id) then
+    raise exception 'INVENTORY_RESERVE_FORBIDDEN: tenant access denied';
+  end if;
+  if p_quantity is null or p_quantity <= 0 then
+    raise exception 'INVENTORY_RESERVE_INVALID_QUANTITY: quantity must be positive';
+  end if;
+
+  -- Server-derived actor identity only - never trusts a frontend-supplied
+  -- email/name. Reuses the exact join public.is_opps_staff() already used
+  -- to prove staff access, plus its same active-user filter, so this can
+  -- never disagree with the staff check that already passed above. Since
+  -- that check requires a matching row to exist, this lookup is
+  -- guaranteed to find one - the explicit null guard below is a fail-fast
+  -- backstop, not a normal-path outcome.
+  select u.user_email, u.full_name into v_actor_email, v_actor_name
+  from public.users u
+  where u.auth_user_id = auth.uid() and coalesce(u.is_active, true)
+  order by u.created_at asc
+  limit 1;
+  if v_actor_email is null then
+    raise exception 'INVENTORY_ACTOR_UNRESOLVED: authenticated user does not resolve to a valid OPPS staff identity';
+  end if;
+
+  -- Idempotent replay: return the existing reservation - no new row, no
+  -- new activity event. One logical reservation creation = one event.
+  select * into v_order from public.orders where id=p_order_id and tenant_id=p_tenant_id for update;
+  if not found then raise exception using errcode='42501',message='INVENTORY_RESERVE_ORDER_MISMATCH'; end if;
+  if p_idempotency_key is not null then
+    perform pg_advisory_xact_lock(hashtextextended('inventory-reserve:'||p_tenant_id::text||':'||p_idempotency_key,0));
+    select * into v_existing
+    from public.inventory_variant_reservations
+    where tenant_id = p_tenant_id and idempotency_key = p_idempotency_key;
+    if found then
+      if v_existing.order_id is distinct from p_order_id or v_existing.line_id is distinct from p_line_id
+         or v_existing.order_line_component_snapshot_id is distinct from p_snapshot_id
+         or v_existing.inventory_variant_id is distinct from p_inventory_variant_id then
+        raise exception using errcode='22023',message='INVENTORY_RESERVE_IDEMPOTENCY_IDENTITY_MISMATCH';
+      end if;
+      select on_hand_qty, balance_verified_at, reserved_qty, available_qty
+      into v_avail_on_hand, v_avail_verified_at, v_avail_reserved, v_avail_available
+      from public.inventory_variant_availability_v where inventory_variant_id = v_existing.inventory_variant_id;
+      return jsonb_build_object(
+        'reservation', to_jsonb(v_existing),
+        'stock_unverified', v_avail_verified_at is null,
+        'balance_verified_at', v_avail_verified_at,
+        'on_hand_qty', v_avail_on_hand,
+        'reserved_qty', v_avail_reserved,
+        'available_qty', v_avail_available
+      );
+    end if;
+  end if;
+
+  select * into v_snapshot
+  from public.order_line_component_snapshots
+  where id = p_snapshot_id and order_id = p_order_id and line_id = p_line_id and tenant_id = p_tenant_id;
+  if not found then
+    raise exception 'INVENTORY_RESERVE_SNAPSHOT_MISMATCH: snapshot does not belong to this order/line/tenant';
+  end if;
+  if v_snapshot.is_current is not true then
+    raise exception using errcode='22023',message='INVENTORY_RESERVE_SNAPSHOT_STALE';
+  end if;
+  if v_snapshot.inventory_product_id is null then
+    raise exception 'INVENTORY_RESERVE_NOT_INVENTORY_BEARING: this component snapshot has no inventory identity to reserve against';
+  end if;
+
+  select * into v_variant
+  from public.inventory_variants
+  where id = p_inventory_variant_id and tenant_id = p_tenant_id;
+  if not found then
+    raise exception 'INVENTORY_RESERVE_VARIANT_NOT_FOUND: variant does not exist for this tenant';
+  end if;
+  if v_variant.is_active is not true or (v_snapshot.resolved_inventory_variant_id is not null and v_snapshot.resolved_inventory_variant_id is distinct from v_variant.id) then
+    raise exception using errcode='22023',message='INVENTORY_RESERVE_VARIANT_MISMATCH';
+  end if;
+  if v_variant.inventory_product_id is distinct from v_snapshot.inventory_product_id then
+    raise exception 'INVENTORY_RESERVE_IDENTITY_MISMATCH: variant does not belong to this component''s inventory product';
+  end if;
+
+
+  insert into public.inventory_variant_reservations (
+    tenant_id, order_id, line_id, order_line_component_snapshot_id,
+    inventory_variant_id, quantity, status, idempotency_key, created_by
+  ) values (
+    p_tenant_id, p_order_id, p_line_id, p_snapshot_id,
+    p_inventory_variant_id, p_quantity, 'active', p_idempotency_key, auth.uid()
+  )
+  returning * into v_result;
+
+  -- Same transaction as the state change above, no exception handling -
+  -- if this insert fails (e.g. NOT NULL violation on actor_email), the
+  -- reservation insert above rolls back with it.
+  insert into public.opps_activity_events (
+    tenant_id, actor_email, actor_name, event_type, entity_type, entity_id, summary, metadata
+  ) values (
+    p_tenant_id, v_actor_email, v_actor_name, 'inventory_reservation_created', 'inventory_variant_reservation', v_result.id,
+    format('%s reserved %s x %s for order %s (line %s)', coalesce(v_actor_name, 'Staff'), p_quantity, v_variant.internal_sku, coalesce(v_order.order_number, p_order_id::text), p_line_id),
+    jsonb_build_object(
+      'tenant_id', p_tenant_id, 'order_id', p_order_id, 'line_id', p_line_id,
+      'reservation_id', v_result.id, 'snapshot_id', p_snapshot_id,
+      'inventory_variant_id', p_inventory_variant_id, 'quantity', p_quantity, 'status', 'active',
+      'idempotency_key', p_idempotency_key, 'actor', auth.uid(),
+      'stock_unverified', v_variant.balance_verified_at is null, 'balance_verified_at', v_variant.balance_verified_at
+    )
+  );
+
+  select on_hand_qty, balance_verified_at, reserved_qty, available_qty
+  into v_avail_on_hand, v_avail_verified_at, v_avail_reserved, v_avail_available
+  from public.inventory_variant_availability_v where inventory_variant_id = v_result.inventory_variant_id;
+
+  return jsonb_build_object(
+    'reservation', to_jsonb(v_result),
+    'stock_unverified', v_avail_verified_at is null,
+    'balance_verified_at', v_avail_verified_at,
+    'on_hand_qty', v_avail_on_hand,
+    'reserved_qty', v_avail_reserved,
+    'available_qty', v_avail_available
+  );
+end;
+$function$;
+REVOKE EXECUTE ON FUNCTION public.apply_invoice_order_sync(uuid,uuid,jsonb,jsonb,jsonb,boolean,numeric), public.duplicate_order_line_with_snapshots(uuid,text,text), public.sync_order_inventory_movements() FROM PUBLIC,anon;
+-- Trigger invocation does not require EXECUTE privilege for the actor.
+REVOKE EXECUTE ON FUNCTION public.sync_order_inventory_movements() FROM authenticated;
+
+CREATE POLICY rc1c_inventory_products_insert ON public.inventory_products AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE AND public.can_access_tenant(tenant_id) IS TRUE AND public.has_tenant_permission(tenant_id,'inventory.write') IS TRUE);
+CREATE POLICY rc1c_inventory_products_update ON public.inventory_products AS RESTRICTIVE FOR UPDATE TO authenticated USING (auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE AND public.can_access_tenant(tenant_id) IS TRUE AND public.has_tenant_permission(tenant_id,'inventory.write') IS TRUE) WITH CHECK (auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE AND public.can_access_tenant(tenant_id) IS TRUE AND public.has_tenant_permission(tenant_id,'inventory.write') IS TRUE);
+CREATE POLICY rc1c_inventory_variants_insert ON public.inventory_variants AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE AND public.can_access_tenant(tenant_id) IS TRUE AND public.has_tenant_permission(tenant_id,'inventory.write') IS TRUE);
+CREATE POLICY rc1c_inventory_variants_update ON public.inventory_variants AS RESTRICTIVE FOR UPDATE TO authenticated USING (auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE AND public.can_access_tenant(tenant_id) IS TRUE AND public.has_tenant_permission(tenant_id,'inventory.write') IS TRUE) WITH CHECK (auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE AND public.can_access_tenant(tenant_id) IS TRUE AND public.has_tenant_permission(tenant_id,'inventory.write') IS TRUE);
+
+-- SECURITY INVOKER is deliberate: effective role distinguishes direct API
+-- writes from existing authorized SECURITY DEFINER reservation consumption.
+CREATE FUNCTION public.rc1c_guard_variant_balance() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $guard$
+BEGIN
+ IF current_user IN ('anon','authenticated') THEN
+  IF TG_OP='INSERT' THEN
+   IF NEW.on_hand_qty IS DISTINCT FROM 0::numeric OR NEW.balance_verified_at IS NOT NULL THEN
+    RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='DIRECT_VARIANT_BALANCE_WRITE_DENIED';
+   END IF;
+  ELSIF NEW.on_hand_qty IS DISTINCT FROM OLD.on_hand_qty OR NEW.balance_verified_at IS DISTINCT FROM OLD.balance_verified_at OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
+   RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='DIRECT_VARIANT_BALANCE_WRITE_DENIED';
+  END IF;
+ END IF;
+ RETURN NEW;
+END;
+$guard$;
+CREATE TRIGGER rc1c_guard_variant_balance BEFORE INSERT OR UPDATE ON public.inventory_variants FOR EACH ROW EXECUTE FUNCTION public.rc1c_guard_variant_balance();
+REVOKE ALL ON FUNCTION public.rc1c_guard_variant_balance() FROM PUBLIC,anon,authenticated;
+
+-- Keep legacy count insertion; prevent direct injection into automatic order-pick ledger.
+CREATE POLICY rc1c_movement_order_pick_guard ON public.inventory_movements AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (movement_type <> 'order_pick' OR related_order_id IS NULL);
+
+
+
+-- RC1E2: staging-only repair of two existing test snapshots, subject to explicit approval.
+DO $rc1e2_backfill$
+DECLARE
+  tid constant uuid := 'aaaaaaaa-0000-0000-0000-00000000000a';
+  vid constant uuid := '8473e7a5-2536-418f-adf9-d8bc3c45b1ec';
+  pid constant uuid := '4bb4d032-b4b3-419a-8763-fb04eb1981d5';
+  changed integer;
+  bad bigint;
+  unchanged_before text;
+BEGIN
+  IF current_setting('jointx.rc1m_approved_target',true) IS DISTINCT FROM 'tijiamrfnxrbitafiflj' THEN RAISE EXCEPTION 'RC1M staging approval required'; END IF;
+  SELECT md5(jsonb_agg(to_jsonb(s)-'inventory_product_id' ORDER BY s.id)::text) INTO unchanged_before FROM public.order_line_component_snapshots s WHERE s.id IN ('05b6cfdf-35e6-4f36-85b6-af9ff414c7ef','3fb48e8f-fe6c-4799-8c07-8ec32f037fda');
+
+  IF (SELECT count(*) FROM public.order_line_component_snapshots WHERE is_current) <> 64
+  THEN RAISE EXCEPTION 'RC1E2 snapshot baseline changed'; END IF;
+
+  SELECT count(*) INTO bad FROM public.order_line_component_snapshots s
+  WHERE NOT EXISTS(SELECT 1 FROM public.orders o WHERE o.id=s.order_id AND o.tenant_id=s.tenant_id)
+  OR (s.inventory_product_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.inventory_products p WHERE p.id=s.inventory_product_id AND p.tenant_id=s.tenant_id))
+  OR (s.resolved_inventory_variant_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.inventory_variants v WHERE v.id=s.resolved_inventory_variant_id AND v.tenant_id=s.tenant_id AND v.inventory_product_id=s.inventory_product_id));
+  IF bad <> 2 THEN RAISE EXCEPTION 'RC1E2 unexpected conflict count: %',bad; END IF;
+
+  IF NOT EXISTS (
+      SELECT 1 FROM public.inventory_variants v
+      JOIN public.inventory_products p ON p.id=v.inventory_product_id AND p.tenant_id=v.tenant_id
+      WHERE v.id=vid AND v.tenant_id=tid AND p.id=pid
+  ) THEN RAISE EXCEPTION 'RC1E2 variant parent changed'; END IF;
+
+  IF (SELECT count(*)
+      FROM public.order_line_component_snapshots s
+      JOIN public.orders o ON o.id=s.order_id AND o.tenant_id=s.tenant_id
+      JOIN (VALUES
+        ('05b6cfdf-35e6-4f36-85b6-af9ff414c7ef'::uuid,'91b0d158-e134-440c-94b1-51ae7822052a'::uuid,'11111111-1111-4111-8111-111111111101','confirmed'),
+        ('3fb48e8f-fe6c-4799-8c07-8ec32f037fda'::uuid,'bbd74efa-83b0-447a-9577-105b3370d376'::uuid,'11111111-1111-4111-8111-111111111108','in_production')
+      ) e(snapshot_id,order_id,line_id,order_status)
+        ON s.id=e.snapshot_id AND s.order_id=e.order_id AND s.line_id=e.line_id AND o.status=e.order_status
+      WHERE s.tenant_id=tid AND s.component_type='blank_garment'
+        AND s.is_current IS TRUE AND s.revision=1 AND s.superseded_by IS NULL
+        AND s.inventory_product_id IS NULL AND s.resolved_inventory_variant_id=vid
+        AND o.is_test IS TRUE AND o.is_archived IS FALSE AND o.source='opps'
+        AND (SELECT count(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(o.products)='array' THEN o.products ELSE '[]'::jsonb END) x WHERE x->>'line_id'=s.line_id)=1
+        AND NOT EXISTS(SELECT 1 FROM public.inventory_variant_reservations r WHERE r.order_line_component_snapshot_id=s.id)
+  ) <> 2 THEN RAISE EXCEPTION 'RC1E2 exact reviewed fixture state changed'; END IF;
+
+  UPDATE public.order_line_component_snapshots s
+  SET inventory_product_id=v.inventory_product_id
+  FROM public.inventory_variants v
+  JOIN public.inventory_products p ON p.id=v.inventory_product_id AND p.tenant_id=v.tenant_id
+  WHERE s.id IN ('05b6cfdf-35e6-4f36-85b6-af9ff414c7ef','3fb48e8f-fe6c-4799-8c07-8ec32f037fda')
+    AND s.tenant_id=tid AND s.inventory_product_id IS NULL
+    AND s.resolved_inventory_variant_id=vid AND v.id=vid AND v.tenant_id=s.tenant_id AND p.id=pid;
+  GET DIAGNOSTICS changed=ROW_COUNT;
+  IF changed <> 2 THEN RAISE EXCEPTION 'RC1E2 unexpected update count: %',changed; END IF;
+
+  IF (SELECT count(*) FROM public.order_line_component_snapshots WHERE id IN ('05b6cfdf-35e6-4f36-85b6-af9ff414c7ef','3fb48e8f-fe6c-4799-8c07-8ec32f037fda') AND inventory_product_id=pid AND resolved_inventory_variant_id=vid AND tenant_id=tid) <> 2
+  OR EXISTS (SELECT 1 FROM public.inventory_variant_reservations)
+  OR EXISTS (SELECT 1 FROM public.inventory_movements)
+  THEN RAISE EXCEPTION 'RC1E2 backfill verification failed'; END IF;
+  IF (SELECT md5(jsonb_agg(to_jsonb(s)-'inventory_product_id' ORDER BY s.id)::text) FROM public.order_line_component_snapshots s WHERE s.id IN ('05b6cfdf-35e6-4f36-85b6-af9ff414c7ef','3fb48e8f-fe6c-4799-8c07-8ec32f037fda')) IS DISTINCT FROM unchanged_before THEN RAISE EXCEPTION 'RC1M unexpected snapshot field change'; END IF;
+  RAISE NOTICE 'PASS: Exact two reviewed test snapshot product references backfilled from existing variant parent';
+END;
+$rc1e2_backfill$;
+
+-- RC1E: snapshot integrity.
+DO $rc1e_gate$
+DECLARE bad bigint;
+BEGIN
+ IF to_regprocedure('public.rc1e_guard_snapshot_links()') IS NOT NULL THEN RAISE EXCEPTION 'RC1E candidate already present'; END IF;
+ SELECT count(*) INTO bad FROM public.order_line_component_snapshots s
+ WHERE NOT EXISTS(SELECT 1 FROM public.orders o WHERE o.id=s.order_id AND o.tenant_id=s.tenant_id)
+ OR (s.inventory_product_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.inventory_products p WHERE p.id=s.inventory_product_id AND p.tenant_id=s.tenant_id))
+ OR (s.resolved_inventory_variant_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.inventory_variants v WHERE v.id=s.resolved_inventory_variant_id AND v.tenant_id=s.tenant_id AND v.inventory_product_id=s.inventory_product_id));
+ IF bad<>0 THEN RAISE EXCEPTION 'RC1E baseline has % snapshot link conflicts; review before applying',bad; END IF;
+ RAISE NOTICE 'PASS: Existing snapshot order and inventory links consistent';
+END;
+$rc1e_gate$;
+CREATE POLICY rc1e_snapshot_insert_guard ON public.order_line_component_snapshots AS RESTRICTIVE FOR INSERT TO anon,authenticated
+ WITH CHECK (auth.uid() IS NOT NULL AND public.is_opps_staff() IS TRUE AND public.can_access_tenant(tenant_id) IS TRUE AND public.has_tenant_permission(tenant_id,'orders.write') IS TRUE);
+CREATE FUNCTION public.rc1e_guard_snapshot_links() RETURNS trigger
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $rc1e_links$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.orders o WHERE o.id=NEW.order_id AND o.tenant_id=NEW.tenant_id) THEN
+  RAISE EXCEPTION USING ERRCODE='23514', MESSAGE='SNAPSHOT_ORDER_TENANT_MISMATCH';
+ END IF;
+ IF NEW.inventory_product_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.inventory_products p WHERE p.id=NEW.inventory_product_id AND p.tenant_id=NEW.tenant_id) THEN
+  RAISE EXCEPTION USING ERRCODE='23514', MESSAGE='SNAPSHOT_INVENTORY_PRODUCT_TENANT_MISMATCH';
+ END IF;
+ IF NEW.resolved_inventory_variant_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.inventory_variants v WHERE v.id=NEW.resolved_inventory_variant_id AND v.tenant_id=NEW.tenant_id AND v.inventory_product_id=NEW.inventory_product_id) THEN
+  RAISE EXCEPTION USING ERRCODE='23514', MESSAGE='SNAPSHOT_INVENTORY_VARIANT_MISMATCH';
+ END IF;
+ RETURN NEW;
+END;
+$rc1e_links$;
+ALTER FUNCTION public.rc1e_guard_snapshot_links() OWNER TO postgres;
+CREATE TRIGGER rc1e_guard_snapshot_links BEFORE INSERT OR UPDATE OF tenant_id,order_id,inventory_product_id,resolved_inventory_variant_id ON public.order_line_component_snapshots FOR EACH ROW EXECUTE FUNCTION public.rc1e_guard_snapshot_links();
+REVOKE ALL ON FUNCTION public.rc1e_guard_snapshot_links() FROM PUBLIC,anon,authenticated;
+
+
+-- Verify intermediate ACLs before keyed consumption cutover.
+DO $acl$
+DECLARE t text; r text; fn regprocedure;
+BEGIN
+ FOREACH t IN ARRAY ARRAY['inventory','inventory_products','inventory_variants','inventory_variant_reservations','inventory_movements','order_line_component_snapshots','purchase_orders'] LOOP
+  FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+   IF has_table_privilege(r,'public.'||t,'TRUNCATE') THEN RAISE EXCEPTION 'TRUNCATE remains: % %',r,t; END IF;
+  END LOOP;
+ END LOOP;
+ FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP
+  IF has_any_column_privilege(r,'public.inventory_variant_reservations','INSERT') OR has_any_column_privilege(r,'public.inventory_variant_reservations','UPDATE') OR has_table_privilege(r,'public.inventory_variant_reservations','DELETE') OR has_any_column_privilege(r,'public.inventory_movements','UPDATE') OR has_table_privilege(r,'public.inventory_movements','DELETE') THEN RAISE EXCEPTION 'Protected writes remain: %',r; END IF;
+ END LOOP;
+ IF has_any_column_privilege('anon','public.inventory_movements','INSERT') OR has_any_column_privilege('anon','public.inventory_variant_availability_v','SELECT') OR has_any_column_privilege('anon','public.inventory_reservation_outstanding_v','SELECT') THEN RAISE EXCEPTION 'Anonymous access remains'; END IF;
+ FOR fn IN SELECT p.oid::regprocedure FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN ('inventory_reserve_variant','inventory_consume_reservation','inventory_release_reservation','inventory_recalculate_line_reservations') LOOP
+  IF has_function_privilege('anon',fn,'EXECUTE') OR NOT has_function_privilege('authenticated',fn,'EXECUTE') THEN RAISE EXCEPTION 'RPC ACL invalid: %',fn; END IF;
+ END LOOP;
+ RAISE NOTICE 'PASS: ACL assertions';
+END;
+$acl$;
+
+
+-- RC1G: immutable original reservation quantity and keyed consumption.
+ALTER TABLE public.inventory_variant_reservations ADD COLUMN original_requested_quantity numeric NOT NULL CHECK (original_requested_quantity>0 AND original_requested_quantity<'Infinity'::numeric);
+CREATE SCHEMA inventory_operations_private AUTHORIZATION postgres;
+REVOKE ALL ON SCHEMA inventory_operations_private FROM PUBLIC,anon,authenticated,service_role;
+CREATE TABLE inventory_operations_private.consumption_receipts (
+ tenant_id uuid NOT NULL,
+ operation_key uuid NOT NULL,
+ reservation_id uuid NOT NULL,
+ actor_id uuid NOT NULL,
+ requested_quantity numeric NOT NULL CHECK (requested_quantity>0 AND requested_quantity<'Infinity'::numeric),
+ movement_type text NOT NULL,
+ reason text,
+ response jsonb NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY (tenant_id,operation_key)
+);
+ALTER TABLE inventory_operations_private.consumption_receipts OWNER TO postgres;
+ALTER TABLE inventory_operations_private.consumption_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON inventory_operations_private.consumption_receipts FROM PUBLIC,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION public.inventory_reserve_variant(p_tenant_id uuid, p_order_id uuid, p_line_id text, p_snapshot_id uuid, p_inventory_variant_id uuid, p_quantity numeric, p_idempotency_key text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_snapshot public.order_line_component_snapshots;
+  v_variant public.inventory_variants;
+  v_existing public.inventory_variant_reservations;
+  v_result public.inventory_variant_reservations;
+  v_order public.orders;
+  v_actor_email text;
+  v_actor_name text;
+  v_avail_on_hand numeric;
+  v_avail_verified_at timestamptz;
+  v_avail_reserved numeric;
+  v_avail_available numeric;
+begin
+  if auth.uid() is null or public.has_tenant_permission(p_tenant_id,'inventory.write') is not true then
+    raise exception using errcode='42501', message='INVENTORY_WRITE_PERMISSION_REQUIRED';
+  end if;
+  if not public.is_opps_staff() then
+    raise exception 'INVENTORY_RESERVE_FORBIDDEN: staff access required';
+  end if;
+  if not public.can_access_tenant(p_tenant_id) then
+    raise exception 'INVENTORY_RESERVE_FORBIDDEN: tenant access denied';
+  end if;
+  if p_quantity is null or p_quantity <= 0 then
+    raise exception 'INVENTORY_RESERVE_INVALID_QUANTITY: quantity must be positive';
+  end if;
+
+  -- Server-derived actor identity only - never trusts a frontend-supplied
+  -- email/name. Reuses the exact join public.is_opps_staff() already used
+  -- to prove staff access, plus its same active-user filter, so this can
+  -- never disagree with the staff check that already passed above. Since
+  -- that check requires a matching row to exist, this lookup is
+  -- guaranteed to find one - the explicit null guard below is a fail-fast
+  -- backstop, not a normal-path outcome.
+  select u.user_email, u.full_name into v_actor_email, v_actor_name
+  from public.users u
+  where u.auth_user_id = auth.uid() and coalesce(u.is_active, true)
+  order by u.created_at asc
+  limit 1;
+  if v_actor_email is null then
+    raise exception 'INVENTORY_ACTOR_UNRESOLVED: authenticated user does not resolve to a valid OPPS staff identity';
+  end if;
+
+  -- Idempotent replay: return the existing reservation - no new row, no
+  -- new activity event. One logical reservation creation = one event.
+  select * into v_order from public.orders where id=p_order_id and tenant_id=p_tenant_id for update;
+  if not found then raise exception using errcode='42501',message='INVENTORY_RESERVE_ORDER_MISMATCH'; end if;
+  if p_idempotency_key is not null then
+    perform pg_advisory_xact_lock(hashtextextended('inventory-reserve:'||p_tenant_id::text||':'||p_idempotency_key,0));
+    select * into v_existing
+    from public.inventory_variant_reservations
+    where tenant_id = p_tenant_id and idempotency_key = p_idempotency_key;
+    if found then
+      if v_existing.order_id is distinct from p_order_id or v_existing.line_id is distinct from p_line_id
+         or v_existing.order_line_component_snapshot_id is distinct from p_snapshot_id
+         or v_existing.inventory_variant_id is distinct from p_inventory_variant_id then
+        raise exception using errcode='22023',message='INVENTORY_RESERVE_IDEMPOTENCY_IDENTITY_MISMATCH';
+      end if;
+      if v_existing.original_requested_quantity is distinct from p_quantity then
+        raise exception using errcode='22023',message='INVENTORY_RESERVE_IDEMPOTENCY_QUANTITY_MISMATCH';
+      end if;
+      select on_hand_qty, balance_verified_at, reserved_qty, available_qty
+      into v_avail_on_hand, v_avail_verified_at, v_avail_reserved, v_avail_available
+      from public.inventory_variant_availability_v where inventory_variant_id = v_existing.inventory_variant_id;
+      return jsonb_build_object(
+        'reservation', to_jsonb(v_existing),
+        'stock_unverified', v_avail_verified_at is null,
+        'balance_verified_at', v_avail_verified_at,
+        'on_hand_qty', v_avail_on_hand,
+        'reserved_qty', v_avail_reserved,
+        'available_qty', v_avail_available
+      );
+    end if;
+  end if;
+
+  select * into v_snapshot
+  from public.order_line_component_snapshots
+  where id = p_snapshot_id and order_id = p_order_id and line_id = p_line_id and tenant_id = p_tenant_id;
+  if not found then
+    raise exception 'INVENTORY_RESERVE_SNAPSHOT_MISMATCH: snapshot does not belong to this order/line/tenant';
+  end if;
+  if v_snapshot.is_current is not true then
+    raise exception using errcode='22023',message='INVENTORY_RESERVE_SNAPSHOT_STALE';
+  end if;
+  if v_snapshot.inventory_product_id is null then
+    raise exception 'INVENTORY_RESERVE_NOT_INVENTORY_BEARING: this component snapshot has no inventory identity to reserve against';
+  end if;
+
+  select * into v_variant
+  from public.inventory_variants
+  where id = p_inventory_variant_id and tenant_id = p_tenant_id;
+  if not found then
+    raise exception 'INVENTORY_RESERVE_VARIANT_NOT_FOUND: variant does not exist for this tenant';
+  end if;
+  if v_variant.is_active is not true or (v_snapshot.resolved_inventory_variant_id is not null and v_snapshot.resolved_inventory_variant_id is distinct from v_variant.id) then
+    raise exception using errcode='22023',message='INVENTORY_RESERVE_VARIANT_MISMATCH';
+  end if;
+  if v_variant.inventory_product_id is distinct from v_snapshot.inventory_product_id then
+    raise exception 'INVENTORY_RESERVE_IDENTITY_MISMATCH: variant does not belong to this component''s inventory product';
+  end if;
+
+
+  insert into public.inventory_variant_reservations (
+    tenant_id, order_id, line_id, order_line_component_snapshot_id,
+    inventory_variant_id, quantity, original_requested_quantity, status, idempotency_key, created_by
+  ) values (
+    p_tenant_id, p_order_id, p_line_id, p_snapshot_id,
+    p_inventory_variant_id, p_quantity, p_quantity, 'active', p_idempotency_key, auth.uid()
+  )
+  returning * into v_result;
+
+  -- Same transaction as the state change above, no exception handling -
+  -- if this insert fails (e.g. NOT NULL violation on actor_email), the
+  -- reservation insert above rolls back with it.
+  insert into public.opps_activity_events (
+    tenant_id, actor_email, actor_name, event_type, entity_type, entity_id, summary, metadata
+  ) values (
+    p_tenant_id, v_actor_email, v_actor_name, 'inventory_reservation_created', 'inventory_variant_reservation', v_result.id,
+    format('%s reserved %s x %s for order %s (line %s)', coalesce(v_actor_name, 'Staff'), p_quantity, v_variant.internal_sku, coalesce(v_order.order_number, p_order_id::text), p_line_id),
+    jsonb_build_object(
+      'tenant_id', p_tenant_id, 'order_id', p_order_id, 'line_id', p_line_id,
+      'reservation_id', v_result.id, 'snapshot_id', p_snapshot_id,
+      'inventory_variant_id', p_inventory_variant_id, 'quantity', p_quantity, 'status', 'active',
+      'idempotency_key', p_idempotency_key, 'actor', auth.uid(),
+      'stock_unverified', v_variant.balance_verified_at is null, 'balance_verified_at', v_variant.balance_verified_at
+    )
+  );
+
+  select on_hand_qty, balance_verified_at, reserved_qty, available_qty
+  into v_avail_on_hand, v_avail_verified_at, v_avail_reserved, v_avail_available
+  from public.inventory_variant_availability_v where inventory_variant_id = v_result.inventory_variant_id;
+
+  return jsonb_build_object(
+    'reservation', to_jsonb(v_result),
+    'stock_unverified', v_avail_verified_at is null,
+    'balance_verified_at', v_avail_verified_at,
+    'on_hand_qty', v_avail_on_hand,
+    'reserved_qty', v_avail_reserved,
+    'available_qty', v_avail_available
+  );
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.inventory_recalculate_line_reservations(p_tenant_id uuid, p_order_id uuid, p_line_id text)
+ RETURNS SETOF inventory_variant_reservations
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_order public.orders;
+  v_line_qty numeric;
+  v_snapshot public.order_line_component_snapshots;
+  v_reservation public.inventory_variant_reservations;
+  v_variant public.inventory_variants;
+  v_target_qty numeric;
+  v_already_consumed numeric;
+  v_previous_qty numeric;
+  v_actor_email text;
+  v_actor_name text;
+begin
+  if auth.uid() is null or public.has_tenant_permission(p_tenant_id,'inventory.write') is not true then
+    raise exception using errcode='42501', message='INVENTORY_WRITE_PERMISSION_REQUIRED';
+  end if;
+  if not public.is_opps_staff() then
+    raise exception 'INVENTORY_RECALC_FORBIDDEN: staff access required';
+  end if;
+  if not public.can_access_tenant(p_tenant_id) then
+    raise exception 'INVENTORY_RECALC_FORBIDDEN: tenant access denied';
+  end if;
+
+  -- Server-derived actor identity only - never trusts a frontend-supplied
+  -- email/name. Reuses the exact join public.is_opps_staff() already used
+  -- to prove staff access, plus its same active-user filter, so this can
+  -- never disagree with the staff check that already passed above. Since
+  -- that check requires a matching row to exist, this lookup is
+  -- guaranteed to find one - the explicit null guard below is a fail-fast
+  -- backstop, not a normal-path outcome.
+  select u.user_email, u.full_name into v_actor_email, v_actor_name
+  from public.users u
+  where u.auth_user_id = auth.uid() and coalesce(u.is_active, true)
+  order by u.created_at asc
+  limit 1;
+  if v_actor_email is null then
+    raise exception 'INVENTORY_ACTOR_UNRESOLVED: authenticated user does not resolve to a valid OPPS staff identity';
+  end if;
+
+  select * into v_order from public.orders where id = p_order_id and tenant_id = p_tenant_id;
+  if not found then
+    raise exception 'INVENTORY_RECALC_ORDER_NOT_FOUND';
+  end if;
+
+  select coalesce((line.value ->> 'quantity')::numeric, 0) into v_line_qty
+  from jsonb_array_elements(case when jsonb_typeof(coalesce(v_order.products, '[]'::jsonb)) = 'array' then v_order.products else '[]'::jsonb end) line(value)
+  where line.value ->> 'line_id' = p_line_id
+  limit 1;
+  if v_line_qty is null then
+    raise exception 'INVENTORY_RECALC_LINE_NOT_FOUND: line % not found on order', p_line_id;
+  end if;
+
+  for v_snapshot in
+    select * from public.order_line_component_snapshots
+    where order_id = p_order_id and line_id = p_line_id and tenant_id = p_tenant_id and inventory_product_id is not null
+  loop
+    v_target_qty := v_snapshot.quantity_per_unit * v_line_qty;
+
+    for v_reservation in
+      select * from public.inventory_variant_reservations
+      where order_line_component_snapshot_id = v_snapshot.id and tenant_id=p_tenant_id and order_id=p_order_id and line_id=p_line_id and status = 'active'
+      for update
+    loop
+      select -coalesce(sum(quantity_delta), 0) into v_already_consumed
+      from public.inventory_movements
+      where related_reservation_id = v_reservation.id and tenant_id=p_tenant_id and inventory_variant_id=v_reservation.inventory_variant_id;
+
+      if v_target_qty < v_already_consumed then
+        raise exception 'INVENTORY_RECALC_BELOW_CONSUMED: reservation % already has % consumed, cannot reduce target to %',
+          v_reservation.id, v_already_consumed, v_target_qty;
+      end if;
+
+      v_previous_qty := v_reservation.quantity;
+
+      -- Only write a state change (and its event) when the quantity
+      -- actually differs - a no-op recalculation must not log noise.
+      if v_target_qty is distinct from v_previous_qty or (v_target_qty=v_already_consumed and v_already_consumed>0) then
+        update public.inventory_variant_reservations
+        set quantity = v_target_qty, status = case when v_target_qty=v_already_consumed and v_already_consumed>0 then 'consumed' else v_reservation.status end, updated_at = now()
+        where id = v_reservation.id
+        returning * into v_reservation;
+
+        select * into v_variant from public.inventory_variants where id = v_reservation.inventory_variant_id;
+
+        insert into public.opps_activity_events (
+          tenant_id, actor_email, actor_name, event_type, entity_type, entity_id, summary, metadata
+        ) values (
+          p_tenant_id, v_actor_email, v_actor_name, 'inventory_reservation_recalculated', 'inventory_variant_reservation', v_reservation.id,
+          format('%s recalculated reservation %s: %s -> %s x %s (order line quantity changed)', coalesce(v_actor_name, 'Staff'), v_reservation.id, v_previous_qty, v_target_qty, coalesce(v_variant.internal_sku, v_reservation.inventory_variant_id::text)),
+          jsonb_build_object(
+            'tenant_id', p_tenant_id, 'order_id', p_order_id, 'line_id', p_line_id,
+            'reservation_id', v_reservation.id, 'snapshot_id', v_snapshot.id,
+            'inventory_variant_id', v_reservation.inventory_variant_id,
+            'previous_quantity', v_previous_qty, 'new_quantity', v_target_qty,
+            'reason', 'order_line_recalculation', 'actor', auth.uid()
+          )
+        );
+      end if;
+
+      return next v_reservation;
+    end loop;
+  end loop;
+
+  return;
+end;
+$function$;
+CREATE FUNCTION public.inventory_consume_reservation_v2(p_tenant_id uuid,p_reservation_id uuid,p_quantity numeric,p_movement_type text,p_reason text,p_operation_key uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $rc1g_consume$
+DECLARE actor uuid:=auth.uid(); prior inventory_operations_private.consumption_receipts; result jsonb;
+BEGIN
+ IF actor IS NULL OR public.has_tenant_permission(p_tenant_id,'inventory.write') IS NOT TRUE THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='INVENTORY_WRITE_PERMISSION_REQUIRED'; END IF;
+ IF public.is_opps_staff() IS NOT TRUE OR public.can_access_tenant(p_tenant_id) IS NOT TRUE OR NOT EXISTS(SELECT 1 FROM public.users u WHERE u.auth_user_id=actor AND coalesce(u.is_active,true)) THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='INVENTORY_CONSUME_FORBIDDEN'; END IF;
+ IF p_operation_key IS NULL OR p_tenant_id IS NULL OR p_reservation_id IS NULL OR p_quantity IS NULL OR p_quantity<=0 OR p_quantity>='Infinity'::numeric OR p_movement_type IS NULL THEN RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='INVENTORY_CONSUME_INVALID_REQUEST'; END IF;
+ -- Transaction lock serializes attempts sharing the same tenant/key. The receipt and deduction commit together.
+ PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('inventory-consume:'||p_tenant_id::text||':'||p_operation_key::text,0));
+ SELECT * INTO prior FROM inventory_operations_private.consumption_receipts WHERE tenant_id=p_tenant_id AND operation_key=p_operation_key;
+ IF FOUND THEN
+   IF prior.actor_id IS DISTINCT FROM actor OR prior.reservation_id IS DISTINCT FROM p_reservation_id OR prior.requested_quantity IS DISTINCT FROM p_quantity OR prior.movement_type IS DISTINCT FROM p_movement_type OR prior.reason IS DISTINCT FROM p_reason THEN RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='INVENTORY_CONSUME_OPERATION_MISMATCH'; END IF;
+   RETURN prior.response;
+ END IF;
+ result:=public.inventory_consume_reservation(p_tenant_id,p_reservation_id,p_quantity,p_movement_type,p_reason);
+ INSERT INTO inventory_operations_private.consumption_receipts(tenant_id,operation_key,reservation_id,actor_id,requested_quantity,movement_type,reason,response) VALUES(p_tenant_id,p_operation_key,p_reservation_id,actor,p_quantity,p_movement_type,p_reason,result);
+ RETURN result;
+END;
+$rc1g_consume$;
+ALTER FUNCTION public.inventory_consume_reservation_v2(uuid,uuid,numeric,text,text,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.inventory_consume_reservation_v2(uuid,uuid,numeric,text,text,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.inventory_consume_reservation_v2(uuid,uuid,numeric,text,text,uuid) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.inventory_consume_reservation(uuid,uuid,numeric,text,text) FROM PUBLIC,anon,authenticated,service_role;
+DO $rc1g_acl$
+DECLARE r text;
+BEGIN
+ FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+  IF has_function_privilege(r,'public.inventory_consume_reservation(uuid,uuid,numeric,text,text)','EXECUTE') OR has_schema_privilege(r,'inventory_operations_private','USAGE') OR has_table_privilege(r,'inventory_operations_private.consumption_receipts','SELECT,INSERT,UPDATE,DELETE,TRUNCATE') THEN RAISE EXCEPTION 'RC1G private/legacy authority leak: %',r; END IF;
+ END LOOP;
+ IF has_function_privilege('anon','public.inventory_consume_reservation_v2(uuid,uuid,numeric,text,text,uuid)','EXECUTE') OR has_function_privilege('service_role','public.inventory_consume_reservation_v2(uuid,uuid,numeric,text,text,uuid)','EXECUTE') OR NOT has_function_privilege('authenticated','public.inventory_consume_reservation_v2(uuid,uuid,numeric,text,text,uuid)','EXECUTE') THEN RAISE EXCEPTION 'RC1G v2 ACL invalid'; END IF;
+ RAISE NOTICE 'PASS: Keyed consumption accessible to authenticated only; old API and private receipts inaccessible';
+END;
+$rc1g_acl$;
+
+
+-- END REVIEW BODY. No automatic commit or history modification.
+
+-- RC1O fail-closed postconditions before migration history is recorded.
+DO $rc1o_acceptance$
+DECLARE h text;
+BEGIN
+ IF (SELECT count(*) FROM public.tenants)<>3 OR (SELECT count(*) FROM public.orders)<>45 OR (SELECT count(*) FROM public.order_line_component_snapshots)<>66 OR (SELECT count(*) FROM public.inventory_products)<>2 OR (SELECT count(*) FROM public.inventory_variants)<>4 OR (SELECT count(*) FROM public.inventory_variant_reservations)<>0 OR (SELECT count(*) FROM public.inventory_movements)<>0 OR (SELECT count(*) FROM public.shipping_methods)<>2 OR (SELECT count(*) FROM inventory_operations_private.consumption_receipts)<>0 THEN RAISE EXCEPTION 'RC1O unexpected baseline row changes'; END IF;
+ SELECT md5(jsonb_agg(CASE WHEN s.id IN ('05b6cfdf-35e6-4f36-85b6-af9ff414c7ef','3fb48e8f-fe6c-4799-8c07-8ec32f037fda') THEN to_jsonb(s)-'inventory_product_id' ELSE to_jsonb(s) END ORDER BY s.id)::text) INTO h FROM public.order_line_component_snapshots s;
+ IF h IS DISTINCT FROM current_setting('jointx.rc1o_snapshot_hash',true) THEN RAISE EXCEPTION 'RC1O unexpected snapshot field mutation'; END IF;
+ IF (SELECT count(*) FROM public.order_line_component_snapshots WHERE id IN ('05b6cfdf-35e6-4f36-85b6-af9ff414c7ef','3fb48e8f-fe6c-4799-8c07-8ec32f037fda') AND inventory_product_id='4bb4d032-b4b3-419a-8763-fb04eb1981d5')<>2 THEN RAISE EXCEPTION 'RC1O exact snapshot repair missing'; END IF;
+ IF (SELECT count(*) FROM pg_class WHERE oid IN ('public.inventory_variant_availability_v'::regclass,'public.inventory_reservation_outstanding_v'::regclass) AND 'security_invoker=true'=ANY(reloptions))<>2 THEN RAISE EXCEPTION 'RC1O view security invalid'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_class WHERE oid='inventory_operations_private.consumption_receipts'::regclass AND relrowsecurity AND pg_get_userbyid(relowner)='postgres') THEN RAISE EXCEPTION 'RC1O receipt RLS or ownership invalid'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.inventory_variant_reservations'::regclass AND attname='original_requested_quantity' AND attnotnull AND NOT attisdropped) THEN RAISE EXCEPTION 'RC1O immutable original quantity column missing'; END IF;
+ IF (SELECT count(*) FROM supabase_migrations.schema_migrations)<>229 THEN RAISE EXCEPTION 'RC1O ledger changed before tracking'; END IF;
+ RAISE NOTICE 'RC1O PRECOMMIT DATABASE CHECKS PASSED';
+END;
+$rc1o_acceptance$;
